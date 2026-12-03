@@ -54,6 +54,7 @@ General rule: the "Get Recommendations" button only sends a request once all req
 **Instructions given to the AI** (not a general chatbot — a structured, purpose-built prompt):
 
 - Recommend up to three vehicles that fit the user's budget and selected preferences.
+- Treat the budget as both a maximum spending limit and a guide to the vehicle segment the user expects (e.g., economy vs. premium). Generally favor vehicles priced between 70–100% of the stated budget when suitable options exist, while still recommending a less expensive vehicle when it is a clearly stronger match for the user's priorities. Never recommend a vehicle priced above the stated budget. Higher budgets may surface newer model years, higher trims, premium brands, or performance-oriented models when appropriate.
 - Consider both new and used cars depending on the user's condition selection.
 - For each recommendation, return: make/model/year range, an estimated price range, a one-sentence explanation of why it fits, 2–3 pros, 2–3 cons, a brief reliability note, and a brief estimated maintenance cost note.
 - Weight the explanation and pros/cons toward the user's selected priorities (e.g., reliability, performance, comfort, fuel economy, luxury).

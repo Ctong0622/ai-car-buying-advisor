@@ -174,8 +174,13 @@ function buildMessages(input) {
     '- Recommend up to three vehicles that realistically fit the user\'s budget and preferences.',
     '- Consider both new and used vehicles depending on the user\'s condition preference.',
     '- Weight your explanation and pros/cons toward the user\'s selected priorities.',
+    '- Treat the user\'s budget as both a maximum spending limit and a guide to the vehicle segment they expect (e.g. economy vs. premium). Do not automatically assume every user wants to minimize spending just because the target persona is a college student — some users want to spend close to their full budget.',
+    '- As a general guide, prioritize vehicles with an estimated price between 70% and 100% of the stated budget when suitable options exist for the user\'s condition, vehicle type, and priorities.',
+    '- It is fine, and sometimes the better answer, to recommend a noticeably less expensive vehicle when it is a clearly stronger match for the user\'s selected priorities — if you do this, briefly explain why in whyItFits.',
+    '- For higher budgets, consider newer model years, higher trim levels, premium brands, and performance-oriented models when appropriate for the user\'s priorities.',
+    '- Never recommend a vehicle whose estimated price range exceeds the user\'s stated budget.',
     '- Do not invent exact dealership prices and do not claim a specific vehicle is currently available at a specific dealer. All prices must be presented as estimated ranges.',
-    '- Make clear that price, reliability, and maintenance information are general estimates, not real-time market data, since prices fluctuate, especially for used vehicles.',
+    '- Price, reliability, and maintenance information must be general estimates, not real-time market data, since prices fluctuate, especially for used vehicles. However, the app already labels these fields as AI-generated estimates in its own interface, so do NOT include the words "estimate", "estimated", or "approximately" inside the priceRange or maintenanceNote values themselves — just give the plain range or figure (for example priceRange: "$18,000-$22,000", not "Estimated $18,000-$22,000").',
     '- Use simple, easy-to-compare language suitable for someone unfamiliar with car shopping.',
     '- Respond with ONLY valid JSON (no markdown, no code fences, no commentary) matching exactly this shape:',
     '{"recommendations":[{"makeModelYear":string,"priceRange":string,"whyItFits":string,"pros":[string,...],"cons":[string,...],"reliabilityNote":string,"maintenanceNote":string}]}',
@@ -262,13 +267,21 @@ function sanitizeStringArray(value, maxItems) {
   return cleaned.length > 0 ? cleaned : null;
 }
 
+// The frontend already prefixes these fields with its own "Estimated..."
+// label (see js/main.js), so strip any redundant leading "estimated"/
+// "approx." wording the model adds despite the prompt instructions, to
+// avoid wording like "Estimated price: Estimated $55,000-$85,000".
+function stripRedundantEstimatePrefix(value) {
+  return value.replace(/^(estimated|approx\.?|approximately)\s*:?\s*/i, '').trim();
+}
+
 function sanitizeRecommendation(rec) {
   if (!rec || typeof rec !== 'object') {
     return null;
   }
 
   const makeModelYear = typeof rec.makeModelYear === 'string' ? rec.makeModelYear.trim() : '';
-  const priceRange = typeof rec.priceRange === 'string' ? rec.priceRange.trim() : '';
+  const priceRange = typeof rec.priceRange === 'string' ? stripRedundantEstimatePrefix(rec.priceRange) : '';
   const whyItFits = typeof rec.whyItFits === 'string' ? rec.whyItFits.trim() : '';
   const pros = sanitizeStringArray(rec.pros, 3);
   const cons = sanitizeStringArray(rec.cons, 3);
@@ -279,7 +292,7 @@ function sanitizeRecommendation(rec) {
   }
 
   const reliabilityNote = typeof rec.reliabilityNote === 'string' ? rec.reliabilityNote.trim() : '';
-  const maintenanceNote = typeof rec.maintenanceNote === 'string' ? rec.maintenanceNote.trim() : '';
+  const maintenanceNote = typeof rec.maintenanceNote === 'string' ? stripRedundantEstimatePrefix(rec.maintenanceNote) : '';
 
   return {
     makeModelYear: makeModelYear,
