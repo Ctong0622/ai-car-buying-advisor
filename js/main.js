@@ -3,10 +3,9 @@
    Handles form validation, priority limit enforcement,
    loading/error states, and rendering of recommendations.
 
-   NOTE: This file is wired to call POST /api/recommend, but
-   that endpoint does not exist yet (frontend-only stage). Until
-   the serverless function is built, submitting the form will
-   surface the "API error" state below — that is expected.
+   This calls POST /api/recommend (api/recommend.js), which validates
+   the payload server-side, queries the AI model, and returns
+   { recommendations: [...] } or { error: "message" } on failure.
    ========================================================= */
 
 (function () {

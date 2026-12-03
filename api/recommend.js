@@ -1,0 +1,388 @@
+/* =========================================================
+   AI Car Buying Advisor — /api/recommend (Vercel serverless function)
+
+   Receives the user's form inputs, validates them server-side,
+   builds a structured prompt, calls the OpenRouter API, validates
+   the AI's JSON response, and returns a normalized recommendations
+   array that matches what js/main.js expects to render.
+
+   Required environment variables (server-side only, never exposed
+   to the browser):
+     OPENROUTER_API_KEY — the class-provided OpenRouter API key
+     OPENROUTER_MODEL   — the instructor-authorized model name
+   ========================================================= */
+
+'use strict';
+
+/* ---------- Config ---------- */
+
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const AI_TIMEOUT_MS = 20000;
+const AI_MAX_TOKENS = 1200;
+
+const MIN_BUDGET = 3000;
+const MAX_BUDGET = 1000000;
+const MAX_PRIORITIES = 3;
+
+const ALLOWED_CONDITIONS = ['new', 'used', 'either'];
+const ALLOWED_VEHICLE_TYPES = ['sedan', 'suv', 'coupe', 'no-preference'];
+const ALLOWED_PRIORITIES = ['reliability', 'performance', 'comfort', 'fuel-economy', 'luxury'];
+
+const PRIORITY_LABELS = {
+  reliability: 'Reliability',
+  performance: 'Performance',
+  comfort: 'Comfort',
+  'fuel-economy': 'Fuel economy',
+  luxury: 'Luxury'
+};
+
+const CONDITION_LABELS = {
+  new: 'New vehicles only',
+  used: 'Used vehicles only',
+  either: 'Open to either new or used vehicles'
+};
+
+const VEHICLE_TYPE_LABELS = {
+  sedan: 'Sedan',
+  suv: 'SUV',
+  coupe: 'Coupe',
+  'no-preference': 'No specific vehicle type preference'
+};
+
+// Best-effort, per-instance rate limiting. Serverless functions can run on
+// multiple instances, so this does not guarantee a hard global limit, but it
+// meaningfully slows down abusive clients hitting the same warm instance,
+// alongside the request-size and max_tokens limits below.
+const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+const RATE_LIMIT_MAX_REQUESTS = 10;
+const rateLimitStore = new Map();
+
+const MAX_BODY_LENGTH = 2000; // generous for this small, enum-based payload
+
+/* ---------- Small helpers ---------- */
+
+function sendError(res, status, message) {
+  res.status(status).json({ error: message });
+}
+
+function sendJson(res, status, payload) {
+  res.status(status).json(payload);
+}
+
+function getClientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.length > 0) {
+    return forwarded.split(',')[0].trim();
+  }
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const entry = rateLimitStore.get(ip);
+
+  if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
+    rateLimitStore.set(ip, { count: 1, windowStart: now });
+    return false;
+  }
+
+  entry.count += 1;
+  return entry.count > RATE_LIMIT_MAX_REQUESTS;
+}
+
+function readJsonBody(req) {
+  // Vercel's Node.js runtime parses JSON bodies into req.body automatically
+  // when Content-Type is application/json, but fall back to manual parsing
+  // in case it arrives as a raw string.
+  if (req.body && typeof req.body === 'object') {
+    return req.body;
+  }
+  if (typeof req.body === 'string' && req.body.trim().length > 0) {
+    return JSON.parse(req.body);
+  }
+  return null;
+}
+
+/* ---------- Input validation (mirrors PRD.md Section 5) ---------- */
+
+function validateInput(body) {
+  if (!body || typeof body !== 'object') {
+    return { error: 'Request body must be a JSON object.' };
+  }
+
+  const { budget, condition, vehicleType, priorities } = body;
+
+  const budgetNumber = Number(budget);
+  if (typeof budget !== 'number' && typeof budget !== 'string') {
+    return { error: 'Please enter a valid budget amount.' };
+  }
+  if (Number.isNaN(budgetNumber) || !Number.isFinite(budgetNumber)) {
+    return { error: 'Please enter a valid budget amount.' };
+  }
+  if (budgetNumber < MIN_BUDGET || budgetNumber > MAX_BUDGET) {
+    return { error: 'Budget must be between $' + MIN_BUDGET.toLocaleString('en-US') + ' and $' + MAX_BUDGET.toLocaleString('en-US') + '.' };
+  }
+
+  if (typeof condition !== 'string' || !ALLOWED_CONDITIONS.includes(condition)) {
+    return { error: 'Please select a valid condition (New, Used, or Either).' };
+  }
+
+  if (typeof vehicleType !== 'string' || !ALLOWED_VEHICLE_TYPES.includes(vehicleType)) {
+    return { error: 'Please select a valid vehicle type.' };
+  }
+
+  if (!Array.isArray(priorities) || priorities.length < 1 || priorities.length > MAX_PRIORITIES) {
+    return { error: 'Please select between 1 and 3 priorities.' };
+  }
+
+  const uniquePriorities = Array.from(new Set(priorities));
+  if (uniquePriorities.length !== priorities.length) {
+    return { error: 'Duplicate priorities are not allowed.' };
+  }
+
+  for (const priority of priorities) {
+    if (typeof priority !== 'string' || !ALLOWED_PRIORITIES.includes(priority)) {
+      return { error: 'Please select valid priorities.' };
+    }
+  }
+
+  return {
+    data: {
+      budget: budgetNumber,
+      condition: condition,
+      vehicleType: vehicleType,
+      priorities: priorities
+    }
+  };
+}
+
+/* ---------- Prompt construction ---------- */
+
+function buildMessages(input) {
+  const prioritiesText = input.priorities.map((p) => PRIORITY_LABELS[p]).join(', ');
+
+  const systemPrompt = [
+    'You are an AI car-buying advisor embedded in a web application for a budget-conscious college student in the United States.',
+    'Generate personalized vehicle recommendations strictly based on the information provided by the user.',
+    '',
+    'Follow these rules:',
+    '- Recommend up to three vehicles that realistically fit the user\'s budget and preferences.',
+    '- Consider both new and used vehicles depending on the user\'s condition preference.',
+    '- Weight your explanation and pros/cons toward the user\'s selected priorities.',
+    '- Do not invent exact dealership prices and do not claim a specific vehicle is currently available at a specific dealer. All prices must be presented as estimated ranges.',
+    '- Make clear that price, reliability, and maintenance information are general estimates, not real-time market data, since prices fluctuate, especially for used vehicles.',
+    '- Use simple, easy-to-compare language suitable for someone unfamiliar with car shopping.',
+    '- Respond with ONLY valid JSON (no markdown, no code fences, no commentary) matching exactly this shape:',
+    '{"recommendations":[{"makeModelYear":string,"priceRange":string,"whyItFits":string,"pros":[string,...],"cons":[string,...],"reliabilityNote":string,"maintenanceNote":string}]}',
+    '- Include at least 1 and at most 3 items in the recommendations array.',
+    '- Each pros and cons array should contain 2 to 3 short items.'
+  ].join('\n');
+
+  const userPrompt = [
+    'Budget: $' + input.budget.toLocaleString('en-US'),
+    'Condition preference: ' + CONDITION_LABELS[input.condition],
+    'Vehicle type preference: ' + VEHICLE_TYPE_LABELS[input.vehicleType],
+    'Top priorities: ' + prioritiesText,
+    '',
+    'Please recommend up to three vehicles following the system instructions.'
+  ].join('\n');
+
+  return [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ];
+}
+
+/* ---------- AI response parsing & validation ---------- */
+
+function extractJsonFromContent(content) {
+  if (typeof content !== 'string' || content.trim().length === 0) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(content);
+  } catch (_) {
+    // Fall through and try to pull JSON out of a possible code fence.
+  }
+
+  const fenceMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) {
+    try {
+      return JSON.parse(fenceMatch[1]);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+function sanitizeStringArray(value, maxItems) {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const cleaned = value
+    .filter((item) => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim())
+    .slice(0, maxItems);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+function sanitizeRecommendation(rec) {
+  if (!rec || typeof rec !== 'object') {
+    return null;
+  }
+
+  const makeModelYear = typeof rec.makeModelYear === 'string' ? rec.makeModelYear.trim() : '';
+  const priceRange = typeof rec.priceRange === 'string' ? rec.priceRange.trim() : '';
+  const whyItFits = typeof rec.whyItFits === 'string' ? rec.whyItFits.trim() : '';
+  const pros = sanitizeStringArray(rec.pros, 3);
+  const cons = sanitizeStringArray(rec.cons, 3);
+
+  // These four fields are the minimum needed for a useful, comparable card.
+  if (!makeModelYear || !priceRange || !whyItFits || !pros || !cons) {
+    return null;
+  }
+
+  const reliabilityNote = typeof rec.reliabilityNote === 'string' ? rec.reliabilityNote.trim() : '';
+  const maintenanceNote = typeof rec.maintenanceNote === 'string' ? rec.maintenanceNote.trim() : '';
+
+  return {
+    makeModelYear: makeModelYear,
+    priceRange: priceRange,
+    whyItFits: whyItFits,
+    pros: pros,
+    cons: cons,
+    reliabilityNote: reliabilityNote,
+    maintenanceNote: maintenanceNote
+  };
+}
+
+function sanitizeRecommendations(parsed) {
+  const rawList = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed && parsed.recommendations)
+      ? parsed.recommendations
+      : null;
+
+  if (!rawList) {
+    return null;
+  }
+
+  const valid = rawList
+    .map(sanitizeRecommendation)
+    .filter((rec) => rec !== null)
+    .slice(0, 3);
+
+  return valid.length > 0 ? valid : null;
+}
+
+/* ---------- Main handler ---------- */
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return sendError(res, 405, 'Method not allowed.');
+  }
+
+  const clientIp = getClientIp(req);
+  if (isRateLimited(clientIp)) {
+    return sendError(res, 429, 'Too many requests. Please wait a few minutes and try again.');
+  }
+
+  let body;
+  try {
+    const rawLength = typeof req.body === 'string' ? req.body.length : JSON.stringify(req.body || {}).length;
+    if (rawLength > MAX_BODY_LENGTH) {
+      return sendError(res, 400, 'Request payload is too large.');
+    }
+    body = readJsonBody(req);
+  } catch (_) {
+    return sendError(res, 400, 'Request body must be valid JSON.');
+  }
+
+  const validation = validateInput(body);
+  if (validation.error) {
+    return sendError(res, 400, validation.error);
+  }
+
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  const model = process.env.OPENROUTER_MODEL;
+
+  if (!apiKey || !model) {
+    // Never reveal which variable is missing or any other config detail.
+    console.error('Missing OpenRouter configuration: OPENROUTER_API_KEY or OPENROUTER_MODEL is not set.');
+    return sendError(res, 500, 'Service is temporarily unavailable. Please try again later.');
+  }
+
+  const messages = buildMessages(validation.data);
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+
+  let aiResponse;
+  try {
+    aiResponse = await fetch(OPENROUTER_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + apiKey,
+        'X-Title': 'AI Car Buying Advisor'
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: messages,
+        temperature: 0.6,
+        max_tokens: AI_MAX_TOKENS,
+        response_format: { type: 'json_object' }
+      }),
+      signal: controller.signal
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err && err.name === 'AbortError') {
+      return sendError(res, 504, 'The AI service took too long to respond. Please try again.');
+    }
+    console.error('OpenRouter request failed:', err);
+    return sendError(res, 502, 'Unable to reach the AI service right now. Please try again.');
+  }
+  clearTimeout(timeoutId);
+
+  if (!aiResponse.ok) {
+    let detail = '';
+    try {
+      detail = await aiResponse.text();
+    } catch (_) {
+      detail = '';
+    }
+    console.error('OpenRouter returned an error status:', aiResponse.status, detail);
+    return sendError(res, 502, 'The AI service returned an error. Please try again.');
+  }
+
+  let aiData;
+  try {
+    aiData = await aiResponse.json();
+  } catch (err) {
+    console.error('Failed to parse OpenRouter response as JSON:', err);
+    return sendError(res, 502, 'The AI service returned an unexpected response. Please try again.');
+  }
+
+  const content = aiData && aiData.choices && aiData.choices[0] && aiData.choices[0].message
+    ? aiData.choices[0].message.content
+    : null;
+
+  const parsedContent = extractJsonFromContent(content);
+  if (!parsedContent) {
+    console.error('Could not parse AI content as JSON:', content);
+    return sendError(res, 502, 'The AI returned an unexpected response. Please try again.');
+  }
+
+  const recommendations = sanitizeRecommendations(parsedContent);
+  if (!recommendations) {
+    console.error('AI response did not contain valid recommendations:', parsedContent);
+    return sendError(res, 502, 'The AI did not return any valid recommendations. Please try again.');
+  }
+
+  return sendJson(res, 200, { recommendations: recommendations });
+};
