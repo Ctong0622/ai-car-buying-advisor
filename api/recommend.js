@@ -18,7 +18,12 @@
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const AI_TIMEOUT_MS = 20000;
-const AI_MAX_TOKENS = 1200;
+// Some authorized models (e.g. deepseek-v4.1-flash) default to high-effort
+// reasoning, which consumes tokens from this same budget before producing
+// any visible answer. Reasoning is explicitly disabled below, but the
+// budget is kept generous as a safety margin for models/providers that
+// still emit some reasoning tokens.
+const AI_MAX_TOKENS = 2000;
 
 const MIN_BUDGET = 3000;
 const MAX_BUDGET = 1000000;
@@ -195,8 +200,24 @@ function buildMessages(input) {
 
 /* ---------- AI response parsing & validation ---------- */
 
-function extractJsonFromContent(content) {
-  if (typeof content !== 'string' || content.trim().length === 0) {
+function normalizeMessageContent(content) {
+  // Most providers return a plain string, but some return an array of
+  // content parts (e.g. [{ type: 'text', text: '...' }]) — join any text
+  // parts into a single string so parsing below can treat it uniformly.
+  if (typeof content === 'string') {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => (part && typeof part.text === 'string' ? part.text : ''))
+      .join('');
+  }
+  return '';
+}
+
+function extractJsonFromContent(rawContent) {
+  const content = normalizeMessageContent(rawContent).trim();
+  if (content.length === 0) {
     return null;
   }
 
@@ -210,6 +231,18 @@ function extractJsonFromContent(content) {
   if (fenceMatch) {
     try {
       return JSON.parse(fenceMatch[1]);
+    } catch (_) {
+      // Fall through to the balanced-braces fallback below.
+    }
+  }
+
+  // Last resort: the model may have added stray text before/after the JSON
+  // object. Try parsing the substring between the first "{" and the last "}".
+  const start = content.indexOf('{');
+  const end = content.lastIndexOf('}');
+  if (start !== -1 && end !== -1 && end > start) {
+    try {
+      return JSON.parse(content.slice(start, end + 1));
     } catch (_) {
       return null;
     }
@@ -335,7 +368,11 @@ module.exports = async function handler(req, res) {
         messages: messages,
         temperature: 0.6,
         max_tokens: AI_MAX_TOKENS,
-        response_format: { type: 'json_object' }
+        response_format: { type: 'json_object' },
+        // Disable "thinking"/reasoning tokens where supported. Without this,
+        // reasoning-capable models can spend the entire max_tokens budget on
+        // internal reasoning and return an empty final answer.
+        reasoning: { enabled: false }
       }),
       signal: controller.signal
     });
@@ -368,19 +405,30 @@ module.exports = async function handler(req, res) {
     return sendError(res, 502, 'The AI service returned an unexpected response. Please try again.');
   }
 
-  const content = aiData && aiData.choices && aiData.choices[0] && aiData.choices[0].message
-    ? aiData.choices[0].message.content
-    : null;
+  const choice = aiData && aiData.choices && aiData.choices[0];
+  const content = choice && choice.message ? choice.message.content : null;
+  const normalizedContent = normalizeMessageContent(content);
 
   const parsedContent = extractJsonFromContent(content);
   if (!parsedContent) {
-    console.error('Could not parse AI content as JSON:', content);
+    // Diagnostic logging only (server-side, no secrets): this is the most
+    // common failure mode for reasoning-capable models, where the model
+    // spends its whole token budget on internal reasoning and returns an
+    // empty/truncated final answer. finish_reason "length" plus a 0-length
+    // content is the telltale sign.
+    console.error(
+      'Could not parse AI content as JSON. finish_reason=%s, reasoning_tokens=%s, contentLength=%s, contentPreview=%s',
+      choice && choice.finish_reason,
+      aiData && aiData.usage && aiData.usage.completion_tokens_details && aiData.usage.completion_tokens_details.reasoning_tokens,
+      normalizedContent.length,
+      JSON.stringify(normalizedContent.slice(0, 300))
+    );
     return sendError(res, 502, 'The AI returned an unexpected response. Please try again.');
   }
 
   const recommendations = sanitizeRecommendations(parsedContent);
   if (!recommendations) {
-    console.error('AI response did not contain valid recommendations:', parsedContent);
+    console.error('AI response did not contain valid recommendations:', JSON.stringify(parsedContent).slice(0, 500));
     return sendError(res, 502, 'The AI did not return any valid recommendations. Please try again.');
   }
 
