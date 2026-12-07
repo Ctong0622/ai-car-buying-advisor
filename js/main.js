@@ -18,6 +18,7 @@
   var form = document.getElementById('preference-form');
   var budgetInput = document.getElementById('budget');
   var budgetError = document.getElementById('budget-error');
+  var budgetPreview = document.getElementById('budget-preview');
   var prioritiesError = document.getElementById('priorities-error');
   var priorityInputs = Array.prototype.slice.call(document.querySelectorAll('.priority-input'));
   var submitBtn = document.getElementById('submit-btn');
@@ -25,6 +26,7 @@
   var formBannerMessage = document.getElementById('form-banner-message');
   var loadingIndicator = document.getElementById('loading-indicator');
   var recommendationsGrid = document.getElementById('recommendations-grid');
+  var heroCta = document.getElementById('hero-cta');
 
   /* ---------- Helpers ---------- */
 
@@ -68,6 +70,36 @@
 
   function clearRecommendations() {
     recommendationsGrid.innerHTML = '';
+  }
+
+  /* ---------- Budget live preview (read-only visual echo, no new data) ---------- */
+
+  function updateBudgetPreview() {
+    var raw = budgetInput.value.trim();
+    var value = Number(raw);
+
+    if (raw === '' || Number.isNaN(value)) {
+      budgetPreview.textContent = '\u00a0';
+      return;
+    }
+
+    budgetPreview.textContent = '\u2248 $' + value.toLocaleString('en-US');
+  }
+
+  if (budgetPreview) {
+    budgetInput.addEventListener('input', updateBudgetPreview);
+    updateBudgetPreview();
+  }
+
+  /* ---------- Hero CTA: scroll to form and focus the budget field ---------- */
+
+  if (heroCta) {
+    heroCta.addEventListener('click', function () {
+      var prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.setTimeout(function () {
+        budgetInput.focus();
+      }, prefersReducedMotion ? 0 : 450);
+    });
   }
 
   /* ---------- Priority selection (max 3, block the 4th) ---------- */
@@ -216,9 +248,24 @@
     return list;
   }
 
-  function buildRecommendationCard(rec) {
+  var SHIELD_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" /></svg>';
+
+  var WRENCH_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M14.7 6.3a4 4 0 0 0-5.6 4.6L3 17l4 4 6.1-6.1a4 4 0 0 0 4.6-5.6l-2.5 2.5-2-2 2.5-2.5z" /></svg>';
+
+  function buildRecommendationCard(rec, index) {
     var card = document.createElement('article');
     card.className = 'rec-card';
+
+    var tag = document.createElement('p');
+    tag.className = 'rec-tag';
+    tag.textContent = 'Recommendation ' + (index + 1);
+    card.appendChild(tag);
 
     var title = document.createElement('h3');
     title.className = 'rec-title';
@@ -256,18 +303,27 @@
     prosCons.appendChild(consCol);
     card.appendChild(prosCons);
 
-    if (rec.reliabilityNote) {
-      var reliability = document.createElement('p');
-      reliability.className = 'rec-note';
-      reliability.textContent = 'Reliability: ' + rec.reliabilityNote;
-      card.appendChild(reliability);
-    }
+    if (rec.reliabilityNote || rec.maintenanceNote) {
+      var footer = document.createElement('div');
+      footer.className = 'rec-footer';
 
-    if (rec.maintenanceNote) {
-      var maintenance = document.createElement('p');
-      maintenance.className = 'rec-note';
-      maintenance.textContent = 'Estimated maintenance: ' + rec.maintenanceNote;
-      card.appendChild(maintenance);
+      if (rec.reliabilityNote) {
+        var reliability = document.createElement('p');
+        reliability.className = 'rec-note';
+        reliability.innerHTML = SHIELD_ICON + '<span></span>';
+        reliability.querySelector('span').textContent = 'Reliability: ' + rec.reliabilityNote;
+        footer.appendChild(reliability);
+      }
+
+      if (rec.maintenanceNote) {
+        var maintenance = document.createElement('p');
+        maintenance.className = 'rec-note';
+        maintenance.innerHTML = WRENCH_ICON + '<span></span>';
+        maintenance.querySelector('span').textContent = 'Estimated maintenance: ' + rec.maintenanceNote;
+        footer.appendChild(maintenance);
+      }
+
+      card.appendChild(footer);
     }
 
     return card;
@@ -284,8 +340,8 @@
       return;
     }
 
-    recommendations.slice(0, 3).forEach(function (rec) {
-      recommendationsGrid.appendChild(buildRecommendationCard(rec));
+    recommendations.slice(0, 3).forEach(function (rec, index) {
+      recommendationsGrid.appendChild(buildRecommendationCard(rec, index));
     });
   }
 

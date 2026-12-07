@@ -8,21 +8,83 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/styles.css" />
 </head>
-<body>
+<body id="top">
   <header class="site-header">
     <div class="container header-inner">
-      <span class="logo">AI Car Buying Advisor</span>
-      <span class="tagline">Find your next car with AI-powered guidance</span>
+      <a class="brand" href="#top" aria-label="AI Car Buying Advisor, back to top">
+        <span class="logomark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1.25" y="1.25" width="29.5" height="29.5" rx="8" stroke="currentColor" stroke-width="1.5" />
+            <line x1="8" y1="22" x2="18" y2="10" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+            <line x1="12" y1="22" x2="19" y2="14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+            <line x1="16" y1="22" x2="20" y2="18" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="wordmark">AI Car Buying Advisor</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#how-it-works" class="nav-link">How It Works</a>
+        <a href="#preference-form" class="nav-link nav-link--cta">Get Started</a>
+      </nav>
     </div>
   </header>
 
-  <main class="container">
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="hero-content">
+        <p class="eyebrow">AI-POWERED CAR BUYING</p>
+        <h1 class="hero-title">Find Your Perfect Drive.</h1>
+        <p class="hero-subtitle">Discover personalized car recommendations powered by AI, tailored to your budget, lifestyle, and driving preferences.</p>
+        <a href="#preference-form" id="hero-cta" class="btn-primary btn-hero">
+          <span class="btn-text">Get Recommendations</span>
+        </a>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="hero-glow"></div>
+        <svg class="hero-illustration" viewBox="0 0 240 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 86 L34 56 Q44 36 68 34 L104 32 L130 14 H168 L192 34 H206 Q222 34 226 52 L230 86"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <line x1="12" y1="86" x2="238" y2="86" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <line x1="104" y1="32" x2="104" y2="60" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          <line x1="130" y1="14" x2="130" y2="60" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="72" cy="90" r="14" stroke="currentColor" stroke-width="2" />
+          <circle cx="188" cy="90" r="14" stroke="currentColor" stroke-width="2" />
+        </svg>
+        <div class="hero-ground-line"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="how-it-works" id="how-it-works" aria-labelledby="how-it-works-heading">
+    <div class="container">
+      <h2 id="how-it-works-heading" class="section-heading">How It Works</h2>
+      <div class="steps-grid">
+        <div class="step">
+          <span class="step-number">01</span>
+          <h3 class="step-title">Share your preferences</h3>
+          <p class="step-text">Tell us your budget, condition, vehicle type, and top priorities.</p>
+        </div>
+        <div class="step">
+          <span class="step-number">02</span>
+          <h3 class="step-title">AI analyzes your fit</h3>
+          <p class="step-text">Our model weighs your inputs to surface vehicles that match how you actually drive.</p>
+        </div>
+        <div class="step">
+          <span class="step-number">03</span>
+          <h3 class="step-title">Compare recommendations</h3>
+          <p class="step-text">Review up to three tailored picks with pros, cons, and estimated costs.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container main-content">
     <section class="form-card" aria-labelledby="form-heading">
-      <h1 id="form-heading">Tell us what you're looking for</h1>
+      <h2 id="form-heading">Tell us what you're looking for</h2>
       <p class="form-subtitle">Answer a few quick questions and get up to three personalized vehicle recommendations.</p>
 
       <div id="form-banner" class="form-banner" role="alert" hidden>
@@ -39,51 +101,92 @@
 
           <div class="field-group">
             <label for="budget" class="field-label">Budget (USD)</label>
-            <input
-              type="number"
-              id="budget"
-              name="budget"
-              class="text-input"
-              min="3000"
-              max="1000000"
-              step="100"
-              inputmode="numeric"
-              placeholder="e.g. 30000"
-              aria-describedby="budget-hint budget-error"
-              required
-            />
+            <div class="budget-input-wrap">
+              <span class="budget-prefix" aria-hidden="true">$</span>
+              <input
+                type="number"
+                id="budget"
+                name="budget"
+                class="text-input budget-input"
+                min="3000"
+                max="1000000"
+                step="100"
+                inputmode="numeric"
+                placeholder="30000"
+                aria-describedby="budget-hint budget-error"
+                required
+              />
+            </div>
+            <p class="budget-preview" id="budget-preview">&nbsp;</p>
             <p class="field-hint" id="budget-hint">Enter an amount between $3,000 and $1,000,000.</p>
             <p class="field-error" id="budget-error" role="alert"></p>
           </div>
 
           <div class="field-group">
             <span class="field-label" id="condition-label">Condition</span>
-            <div class="pill-group" role="radiogroup" aria-labelledby="condition-label">
-              <input type="radio" name="condition" id="condition-new" value="new" class="pill-input" />
-              <label for="condition-new" class="pill-label">New</label>
+            <div class="segmented" role="radiogroup" aria-labelledby="condition-label">
+              <span class="segmented-indicator" aria-hidden="true"></span>
 
-              <input type="radio" name="condition" id="condition-used" value="used" class="pill-input" />
-              <label for="condition-used" class="pill-label">Used</label>
+              <input type="radio" name="condition" id="condition-new" value="new" class="segmented-input" />
+              <label for="condition-new" class="segmented-label">New</label>
 
-              <input type="radio" name="condition" id="condition-either" value="either" class="pill-input" checked />
-              <label for="condition-either" class="pill-label">Either</label>
+              <input type="radio" name="condition" id="condition-used" value="used" class="segmented-input" />
+              <label for="condition-used" class="segmented-label">Used</label>
+
+              <input type="radio" name="condition" id="condition-either" value="either" class="segmented-input" checked />
+              <label for="condition-either" class="segmented-label">Either</label>
             </div>
           </div>
 
           <div class="field-group field-group--full">
             <span class="field-label" id="vehicle-type-label">Vehicle Type</span>
-            <div class="pill-group" role="radiogroup" aria-labelledby="vehicle-type-label">
-              <input type="radio" name="vehicleType" id="type-sedan" value="sedan" class="pill-input" />
-              <label for="type-sedan" class="pill-label">Sedan</label>
+            <div class="vehicle-type-grid" role="radiogroup" aria-labelledby="vehicle-type-label">
 
-              <input type="radio" name="vehicleType" id="type-suv" value="suv" class="pill-input" />
-              <label for="type-suv" class="pill-label">SUV</label>
+              <input type="radio" name="vehicleType" id="type-sedan" value="sedan" class="vehicle-type-input" />
+              <label for="type-sedan" class="vehicle-type-card">
+                <svg viewBox="0 0 32 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 15 L5 10 Q6 7 10 7 H14 L17 4 H22 L25 7 H27 Q29 7 29 10 L29 15" />
+                  <line x1="2" y1="15" x2="30" y2="15" />
+                  <circle cx="9" cy="16" r="2.3" />
+                  <circle cx="23" cy="16" r="2.3" />
+                </svg>
+                <span>Sedan</span>
+              </label>
 
-              <input type="radio" name="vehicleType" id="type-coupe" value="coupe" class="pill-input" />
-              <label for="type-coupe" class="pill-label">Coupe</label>
+              <input type="radio" name="vehicleType" id="type-suv" value="suv" class="vehicle-type-input" />
+              <label for="type-suv" class="vehicle-type-card">
+                <svg viewBox="0 0 32 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 17 L5 9 Q6 6 10 6 H23 Q27 6 28 9 L29 17" />
+                  <line x1="2" y1="17" x2="31" y2="17" />
+                  <line x1="11" y1="6" x2="11" y2="13" />
+                  <line x1="21" y1="6" x2="21" y2="13" />
+                  <circle cx="10" cy="18" r="2.6" />
+                  <circle cx="24" cy="18" r="2.6" />
+                </svg>
+                <span>SUV</span>
+              </label>
 
-              <input type="radio" name="vehicleType" id="type-any" value="no-preference" class="pill-input" checked />
-              <label for="type-any" class="pill-label">No Preference</label>
+              <input type="radio" name="vehicleType" id="type-coupe" value="coupe" class="vehicle-type-input" />
+              <label for="type-coupe" class="vehicle-type-card">
+                <svg viewBox="0 0 32 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 14 L6 10 Q9 5 14 5 H19 Q23 5 25 9 L29 14" />
+                  <line x1="2" y1="14" x2="30" y2="14" />
+                  <circle cx="9" cy="15" r="2.2" />
+                  <circle cx="23" cy="15" r="2.2" />
+                </svg>
+                <span>Coupe</span>
+              </label>
+
+              <input type="radio" name="vehicleType" id="type-any" value="no-preference" class="vehicle-type-input" checked />
+              <label for="type-any" class="vehicle-type-card">
+                <svg viewBox="0 0 32 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="8" cy="5" r="2" />
+                  <circle cx="16" cy="5" r="2" />
+                  <circle cx="24" cy="5" r="2" />
+                </svg>
+                <span>No Preference</span>
+              </label>
+
             </div>
           </div>
 
@@ -160,10 +263,35 @@
       </form>
     </section>
 
-    <section id="results-section" class="results-section" aria-live="polite">
+    <section id="results-section" class="results-section">
       <div id="loading-indicator" class="loading-indicator" hidden>
-        <span class="spinner spinner--lg" aria-hidden="true"></span>
-        <p>Finding your matches&hellip;</p>
+        <p class="loading-status">
+          <span class="spinner" aria-hidden="true"></span>
+          Finding your matches&hellip;
+        </p>
+        <div class="recommendations-grid recommendations-grid--skeleton" aria-hidden="true">
+          <div class="rec-card rec-card--skeleton">
+            <div class="skeleton-line skeleton-line--tag"></div>
+            <div class="skeleton-line skeleton-line--title"></div>
+            <div class="skeleton-line skeleton-line--chip"></div>
+            <div class="skeleton-line skeleton-line--text"></div>
+            <div class="skeleton-line skeleton-line--text short"></div>
+          </div>
+          <div class="rec-card rec-card--skeleton">
+            <div class="skeleton-line skeleton-line--tag"></div>
+            <div class="skeleton-line skeleton-line--title"></div>
+            <div class="skeleton-line skeleton-line--chip"></div>
+            <div class="skeleton-line skeleton-line--text"></div>
+            <div class="skeleton-line skeleton-line--text short"></div>
+          </div>
+          <div class="rec-card rec-card--skeleton">
+            <div class="skeleton-line skeleton-line--tag"></div>
+            <div class="skeleton-line skeleton-line--title"></div>
+            <div class="skeleton-line skeleton-line--chip"></div>
+            <div class="skeleton-line skeleton-line--text"></div>
+            <div class="skeleton-line skeleton-line--text short"></div>
+          </div>
+        </div>
       </div>
 
       <div id="recommendations-grid" class="recommendations-grid"></div>
