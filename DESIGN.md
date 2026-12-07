@@ -1,89 +1,170 @@
 # AI Car Buying Advisor — Design Document (DESIGN.md)
 
-This document defines the visual design for v1 of the AI Car Buying Advisor, based on [PROPOSAL.md](./PROPOSAL.md) and [PRD.md](./PRD.md). The goal is a modern, clean, professional, automotive-inspired look that stays simple and realistic to implement with plain HTML/CSS/JS.
+This document defines the visual design for v1 of the AI Car Buying Advisor, based on [PROPOSAL.md](./PROPOSAL.md) and [PRD.md](./PRD.md). It supersedes the earlier "dark form" look with a **premium, modern automotive-showroom direction** — closer to brand sites like Porsche or Audi — while keeping the site a simple single-page tool, not a marketing site.
+
+**Scope note:** This is a visual/UX redesign only. It does not change core functionality, the form fields, validation rules, the AI prompt/integration, or add any new features (no login, no database, no new pages). See [AGENTS.md](./AGENTS.md) for the rules that remain unchanged.
 
 ## 1. Visual Style
 
-- **Overall feel:** Premium, minimal, automotive-inspired — like a dark showroom at night rather than a flashy ad. Calm and trustworthy, not playful.
-- **Avoid:** Excessive gradients, neon colors, and flashy effects/animations. Keep motion minimal (simple fades/transitions only, e.g., on card appearance or button states).
-- **Surfaces:** A dark background with slightly lighter "card" surfaces creates depth without needing shadows or gradients. Borders are subtle, not heavy.
+- **Overall feel:** Premium, confident, automotive-showroom-at-night. Dark, high-contrast, generously spaced, with crisp hairline dividers instead of heavy borders — the kind of restraint seen on Porsche/Audi digital configurators rather than a typical SaaS form.
+- **Avoid:** Stock car photography (copyright risk and inconsistent with a hand-built student project), neon/saturated colors, heavy drop shadows, skeuomorphism, and busy gradients. Motion stays subtle and purposeful (Section 11).
+- **Imagery approach:** No photographic car images are used anywhere on the site. All automotive "imagery" is **original, hand-drawn line-art SVG** (single-weight stroke, rounded joins) in the same style as the existing priority icons — a generic, abstract vehicle silhouette, never a likeness of a specific real make/model or brand logo. This avoids copyright/trademark issues entirely while still feeling automotive.
+- **Surfaces:** True charcoal page background with graphite panel surfaces one or two steps lighter. Depth comes from subtle elevation (slightly lighter fill + a 1px hairline border that is faintly brighter at the top edge, suggesting a soft studio light from above), not drop shadows.
 
 ## 2. Color Palette
 
-| Role | Color | Hex |
-|---|---|---|
-| Page background | Dark navy/charcoal | `#101820` |
-| Card/panel background | Slightly lighter charcoal | `#1C2633` |
-| Accent (buttons, links, selected states) | Modern blue | `#3B82F6` |
-| Primary text | Off-white | `#F8FAFC` |
-| Secondary text | Muted gray | `#94A3B8` |
-| Borders / dividers | Subtle slate | `#334155` |
-| Positive signal (pros icon only) | Muted green | `#4ADE80` (used only as a small icon tint, not a background fill) |
-| Negative signal (cons icon only) | Muted red | `#F87171` (used only as a small icon tint, not a background fill) |
-| Error/warning banner border | Muted amber/red | `#F87171` at low opacity for the left border/icon only |
+Refined toward neutral charcoal/graphite (less blue-tinted than the previous palette) with the blue accent reserved for interactive/selected states and glows.
 
-Rules:
-- No bright/neon saturation — all accent and signal colors are used at moderate saturation against the dark background.
-- Green/red are reserved strictly for small pros/cons icons (Section 6) and are never used as full backgrounds, keeping the palette calm.
+| Role | Token | Hex |
+|---|---|---|
+| Page background | `--color-bg` | `#0B0C0F` |
+| Graphite surface (header, cards, panels) | `--color-surface` | `#17191D` |
+| Graphite surface, raised (inputs, hover) | `--color-surface-raised` | `#1F2126` |
+| Graphite surface, sunken (skeletons, track) | `--color-surface-sunken` | `#121317` |
+| Accent — signal blue (buttons, links, selected states, focus) | `--color-accent` | `#3B82F6` |
+| Accent — hover/active | `--color-accent-hover` | `#2563EB` |
+| Accent — soft tint (selected backgrounds, glows, chips) | `--color-accent-soft` | `rgba(59, 130, 246, 0.12)` |
+| Primary text (silver-white) | `--color-text` | `#F2F3F5` |
+| Secondary text (silver-gray) | `--color-text-secondary` | `#9CA3AF` |
+| Muted/disabled text | `--color-text-muted` | `#6B7280` |
+| Hairline border | `--color-border` | `#2A2D33` |
+| Hairline border, emphasized | `--color-border-strong` | `#3A3E46` |
+| Positive signal (pros icon only) | `--color-success` | `#4ADE80` |
+| Negative signal (cons icon only) | `--color-danger` | `#F87171` |
+| Warning/error banner accent | `--color-warning` | `#F59E0B` (used only for low-opacity border/icon tint) |
+
+Rules (unchanged in spirit from v1, reinforced):
+- No gradients built from saturated hues; the only gradients allowed are (a) the hero glow (radial, blue-to-transparent at low opacity) and (b) hairline "light" edges (1px, white-to-transparent at ~8% opacity) used to fake a soft top-light on cards/buttons.
+- Green/red remain reserved strictly for small pros/cons icons — never full backgrounds or large text blocks.
+- All accent glows stay under ~15% opacity against the charcoal background so the page reads as dark and calm, not glowing/neon.
 
 ## 3. Typography
 
-- **Font family:** Inter for all headings, body text, buttons, and form labels, with a system sans-serif fallback stack: `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`.
-- **Hierarchy via weight, not multiple families:**
-  - Page title / H1: Inter, 700 (bold), ~28–32px
-  - Section headings (form legend, "Your Recommendations"): Inter, 600 (semibold), ~20–22px
-  - Card titles (make/model/year): Inter, 600 (semibold), ~18px
-  - Body text / descriptions: Inter, 400 (regular), ~15–16px
-  - Secondary/meta text (reliability note, disclaimer): Inter, 400 (regular), ~13–14px, secondary gray color
-  - Buttons / labels: Inter, 500 (medium), ~15px
+- **Body/UI font:** Inter — used for all form labels, body copy, buttons, card content, and meta text. Fallback stack: `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`.
+- **Display font:** Space Grotesk (Google Fonts, open license) — used **only** for the hero H1 and major section headings, to give the page one moment of distinct automotive/tech character without turning the whole UI into a display face. Fallback stack: `'Space Grotesk', 'Inter', sans-serif`.
+- **Eyebrow labels:** A small automotive-site convention — short uppercase tags above headings (e.g., "AI-POWERED CAR BUYING") in Inter 600, 12–13px, `letter-spacing: 0.12em`, secondary-gray or accent-blue color. Used sparingly: once in the hero, optionally once above the results section.
+- **Hierarchy:**
+  - Hero H1: Space Grotesk 700, `clamp(2.25rem, 4vw + 1rem, 3.75rem)` (~36–60px), `letter-spacing: -0.02em`, line-height 1.05.
+  - Section headings (e.g., "How It Works", "Your Recommendations"): Space Grotesk 600, ~26–30px.
+  - Form legend / card section title ("Tell us what you're looking for"): Inter 700, ~22px (kept as Inter since it's functional UI, not a hero moment).
+  - Recommendation card title (make/model/year): Inter 700, ~18–19px.
+  - Body text: Inter 400, ~15–16px, line-height 1.6.
+  - Secondary/meta text (reliability note, disclaimer, hints): Inter 400, ~13–14px, secondary-gray.
+  - Buttons/labels: Inter 600, ~15px, `letter-spacing: 0.01em`.
 
-## 4. Page Layout
+## 4. Brand & Header
 
-- **Flow:** Single page. The form sits at the top; after submission, recommendation cards appear directly below the form (form remains visible and editable, supporting the PRD's "edit and re-submit" flow).
-- **Header:** Simple header at the very top with the site logo/title only (e.g., "AI Car Buying Advisor"), using the accent blue or off-white text on the page background. No navigation links needed for v1.
-- **Content width:** A centered column with `max-width: 1200px` and comfortable side padding (e.g., 24px), so the 3 recommendation cards can sit side-by-side on wide screens while the form stays readable.
-- **Vertical rhythm:** Generous spacing between header, form, and results sections (e.g., 32–48px) to keep the layout uncluttered.
+- **Logomark:** A small original geometric mark — three diagonal parallel "speed lines" of decreasing length inside a rounded-square outline, rendered in accent blue on a transparent/graphite chip (~32×32px). It suggests forward motion without resembling any real automotive manufacturer's logo or crest.
+- **Wordmark:** "AI Car Buying Advisor" in Inter 700, silver-white, immediately right of the logomark. No tagline needed in the header itself once the hero carries the tagline (Section 5).
+- **Header bar:** Sticky (`position: sticky; top: 0`) graphite surface with a 1px bottom hairline border. On scroll, it gains a subtle backdrop blur (`backdrop-filter: blur(10px)`) and a semi-transparent fill (`rgba(11,12,15,0.85)`) so content behind it stays legible without a hard cut.
+- **Navigation:** Two lightweight in-page anchor links, right-aligned: **"How It Works"** and **"Get Started"** (both smooth-scroll to existing sections — `#how-it-works` and `#preference-form`). No dropdowns, no icons-only nav, no login/account entry points. On narrow screens (< 640px) the nav links are hidden and only the logo remains in the header, keeping the header a single row with no hamburger menu (avoids adding new interactive chrome/JS complexity).
 
-## 5. Input Form Design
+## 5. Hero Section
 
-- **Container:** The entire form is grouped inside a single card/panel using the card background color (`#1C2633`) with a subtle border (`#334155`) and rounded corners (e.g., 12px radius).
-- **Desktop layout:** Two-column grid for compact fields — e.g., Budget and Condition share a row, Vehicle Type takes the next row (or shares with another short field). Priorities span the full width below, since the icon-card grid needs more room.
-- **Field styling:** Dark input backgrounds slightly different from the card (or same card color with a visible border), off-white text, accent-blue focus ring/border on focus. Labels use medium-weight Inter above each field.
-- **Priorities control:** Selectable **icon cards** — small square/rounded cards each with an icon (e.g., shield for reliability, gauge for performance, seat for comfort, fuel pump for fuel economy, star for luxury) plus a label underneath. Unselected cards use the card background with a subtle border; selected cards fill with the accent blue (or get an accent-blue border + light blue tint) to clearly show selection. A 4th selection attempt is visually blocked (the card simply doesn't toggle on, per PRD Section 5) — optionally paired with a brief inline note like "Up to 3 priorities."
-- **Submit button:** Full-width or right-aligned primary button in accent blue with off-white text, medium font weight, rounded corners matching the card radius.
+A new section between the header and the form, replacing the old bare "logo + tagline" opener.
 
-## 6. Recommendation Cards
+- **Layout:** Two-column on desktop (≥ 1024px) — left column text, right column illustration. Single column on smaller screens, text first, illustration below at reduced size/opacity.
+- **Left column content (top to bottom):**
+  1. Eyebrow tag: "AI-POWERED CAR BUYING"
+  2. H1: **"Find Your Perfect Drive."**
+  3. Subheading (body text, secondary-gray, ~18px, max-width ~46ch): *"Discover personalized car recommendations powered by AI, tailored to your budget, lifestyle, and driving preferences."*
+  4. Primary CTA button: **"Get Recommendations"** — same accent-blue button style as the form's submit button, smooth-scrolls to `#preference-form` and focuses the budget field. (This is a convenience shortcut to the existing form, not a new submission path.)
+- **Right column visual:** The original line-art vehicle silhouette (Section 1) centered over a soft radial blue glow (`--color-accent` at ~10–12% opacity, large soft radius), with a thin horizontal gradient "ground line" beneath it fading to transparent — evoking a studio floor reflection without any literal photography or textures.
+- **Spacing:** Generous vertical padding (~96–128px top/bottom on desktop, ~56–72px on mobile) so the hero reads as a deliberate statement, not cramped above the form.
+- **Below the hero:** An optional, lightweight **"How It Works"** strip (`id="how-it-works"`) with three short steps in a row (numbered 01–03, Inter 600 labels + one line of secondary-gray body text each): "Tell us your budget & priorities" → "AI analyzes your needs" → "Get up to 3 tailored recommendations." Purely explanatory/visual — no new inputs or logic.
 
-- **Arrangement:** A responsive grid — 3 cards per row on wide desktop screens, wrapping to fewer per row as the viewport narrows (down to 1 per row on mobile, per Section 7).
-- **Card structure (top to bottom):**
-  1. **Make/Model/Year range** — largest, boldest text in the card (the primary heading), e.g., "2019–2021 Honda CR-V."
-  2. **Estimated price range** — secondary but still prominent, directly under the heading, clearly labeled "Estimated price" to reinforce it's not a verified figure.
-  3. **"Why it fits"** — one sentence in regular weight, slightly larger than body text, acting as the hook.
-  4. **Pros / Cons** — two side-by-side lists (stacking to one column on narrow cards if needed).
-  5. **Reliability note** and **estimated maintenance cost note** — smaller secondary-gray text near the bottom of the card, visually de-emphasized but still readable.
-- **Pros/Cons styling:** Each list item has a small icon (check for pros, x for cons). Only the icon is tinted — green (`#4ADE80`) for pros, red (`#F87171`) for cons — while all text stays in the standard primary/secondary text colors. No colored backgrounds, keeping the calm/premium feel.
-- **Card container:** Same card background and border treatment as the form, for visual consistency across the page.
+## 6. Page Layout
 
-## 7. Responsive Design
+- **Flow (single page, unchanged structure):** Header → Hero → How It Works → Form (card) → Results. The form remains visible and editable after submission, supporting the PRD's "edit and re-submit" flow.
+- **Content width:** Centered column, `max-width: 1200px`, side padding `24px` (`16px` on mobile). Hero text column caps at a narrower `max-width` (~560px) for readability even though the section itself spans full width.
+- **Vertical rhythm:** Larger section gaps than v1 — ~80–96px between major sections (Hero / How It Works / Form / Results) on desktop, ~48–56px on mobile — to create the breathing room associated with premium automotive sites.
+- **Dividers:** Sections are separated by generous whitespace, not visible rule lines, except the sticky header's bottom hairline.
 
-- **Breakpoints:** Standard breakpoints — roughly 640px (mobile/tablet boundary) and 1024px (tablet/desktop boundary).
-- **Form on mobile (< 640px):** Two-column field grid collapses to a single column (fields stack full-width). The priority icon cards stay in a 2-per-row grid (rather than fully stacking) to save vertical space while remaining tappable.
-- **Recommendation cards on mobile:** One card per row, full width, stacked vertically in submission order.
-- **Tablet (≥ 640px, < 1024px):** Form grid may keep two columns where space allows; recommendation cards may show 2 per row before moving to the full 3-per-row desktop layout at ≥ 1024px.
-- **Touch targets:** Icon cards, buttons, and form controls maintain comfortable tap sizes (minimum ~44px height) on mobile.
+## 7. Input Form Design
 
-## 8. Loading and Error States
+The form keeps its existing fields, order, defaults, and validation rules (PRD Section 5) — only the visual treatment changes.
 
-These map directly to the 8 acceptance criteria in [PRD.md](./PRD.md).
+- **Container:** Graphite surface (`--color-surface`) card, 1px `--color-border`, `16px` corner radius (slightly larger than v1's 12px for a softer, more premium feel), with a faint 1px top highlight edge (white at ~6% opacity) to suggest subtle studio lighting.
+- **Section heading inside the card:** "Tell us what you're looking for" (Inter 700, ~22px) + subtitle, unchanged in substance, restyled per Section 3.
+- **Budget field (more visually prominent):**
+  - A left-aligned "$" glyph sits inside the input as a fixed prefix (purely visual; the input's underlying value/validation is unchanged — still a plain numeric field).
+  - Larger, semi-bold numeric styling for the typed value (~20px) so the budget reads as the "headline" input of the form.
+  - Bottom-border/focus-ring accent animates from `--color-border` to `--color-accent` on focus (same focus behavior as before, refined visual).
+  - A small live preview line beneath the field mirrors the entered amount in formatted form (e.g., typing `30000` shows "≈ $30,000" in secondary-gray). This is a read-only visual echo of the same value already in the input — it introduces no new data, validation, or request behavior.
+- **Condition selector:** Keeps the existing pill/segmented-control pattern (New / Used / Either), restyled as a single rounded-pill track with a sliding accent-blue indicator behind the selected label (CSS transform transition), rather than each pill independently recoloring.
+- **Vehicle Type selector (now icon cards, matching Priorities):** Converts from plain text pills to the same icon-card pattern used for Priorities, with one new original line-art icon per option:
+  - Sedan — low, long silhouette icon
+  - SUV — taller boxier silhouette icon
+  - Coupe — short, sloped-roof silhouette icon
+  - No Preference — a simple "any/all" glyph (e.g., three small dots or an infinity-style loop), not a car shape
+  - All icons are small, original, single-weight line art consistent with the existing priority icons — no manufacturer badges or real vehicle likenesses.
+- **Priorities control:** Keeps the existing 5 icon cards (Reliability, Performance, Comfort, Fuel Economy, Luxury) and the "choose 1–3" rule. Visual refinement only (Section 11 covers hover/selection animation): unselected cards use `--color-surface-raised` with `--color-border`; selected cards get an accent-blue border plus `--color-accent-soft` fill (not a solid blue fill) so the dark/calm palette is preserved even when several cards are selected at once.
+- **Field styling:** Inputs use `--color-surface-raised` background, `--color-border`, off-white text, `--color-accent` focus ring (`box-shadow` glow at low opacity, same mechanism as v1). Labels: Inter 600, small, with secondary-gray helper hints beneath.
+- **Submit button:** Right-aligned primary button, accent-blue fill, Inter 600 text, same spinner-on-submit behavior as before (Section 10), slightly larger touch target (min-height 48px) and a subtle hover lift (Section 11).
+
+## 8. Recommendation Cards
+
+- **Arrangement:** Unchanged responsive grid — up to 3 per row on desktop, down to 1 per row on mobile (Section 9).
+- **Card structure (refined hierarchy, top to bottom):**
+  1. **Thin top accent hairline** (1px gradient, accent-blue fading to transparent) spanning the card width — a small recurring "premium" motif shared with the hero's ground-line treatment.
+  2. **Eyebrow/rank tag** (optional, small, uppercase, secondary-gray): "RECOMMENDATION 1".
+  3. **Make/Model/Year range** — card's primary heading, Inter 700 ~18–19px (e.g., "2019–2021 Honda CR-V").
+  4. **Estimated price range** — shown as a pill/chip (accent-soft background, accent-blue text, small) labeled "Estimated price" so it visually reads as a callout without looking like a verified listing price.
+  5. **"Why it fits"** — one sentence, Inter 400, ~15–16px, slightly larger/looser line-height than card body text so it reads as the hook.
+  6. **Pros / Cons** — two side-by-side lists (stack to one column below ~400px card width); each item has a small tinted icon (check = `--color-success`, x = `--color-danger`), text stays in standard primary/secondary colors — no colored backgrounds.
+  7. **Footer strip** — a hairline-divided bottom area with a small shield icon + reliability note, and a small wrench icon + estimated maintenance cost note, both in secondary-gray, visually de-emphasized but easy to scan at a glance.
+- **Card container:** Same graphite surface/border treatment as the form card, for visual consistency. Height stays flexible (no truncation) to accommodate longer AI responses without breaking the grid (per PRD's "Long AI Response" state).
+- **Hover (desktop only):** Subtle lift — `translateY(-4px)` plus the border brightening toward `--color-border-strong`/accent at low opacity (Section 11). No change in content on hover.
+
+## 9. Responsive Design
+
+- **Breakpoints:** Unchanged — ~640px (mobile/tablet) and ~1024px (tablet/desktop).
+- **Header:** Nav links hidden below 640px (Section 4); logo always visible.
+- **Hero:** Two columns ≥ 1024px; single column (text, then illustration) below that; illustration shrinks and drops to ~70% opacity on mobile to keep focus on the headline/CTA.
+- **How It Works:** Three columns ≥ 768px, stacks to one column below that.
+- **Form:** Two-column field grid ≥ 640px collapses to one column below it. Vehicle Type and Priorities icon-card grids stay at 2-per-row down to the smallest supported width (rather than fully stacking) to limit scroll length and keep tap targets comfortable.
+- **Recommendation cards:** 3-per-row ≥ 1024px, 2-per-row 640–1023px, 1-per-row below 640px.
+- **Touch targets:** All interactive controls (icon cards, pills, buttons, nav links) maintain a minimum 44px (ideally 48px) tap height on touch devices.
+
+## 10. Loading, Validation, and Error States
+
+These continue to map to the 8 acceptance criteria in [PRD.md](./PRD.md); only the presentation is refined.
 
 ### Loading State
-- While the AI request is in flight, the submit button shows a spinner and becomes disabled (preventing duplicate submissions).
-- Below the form, in the area where recommendation cards will appear, show a simple spinner plus short status text (e.g., "Finding your matches...") instead of the cards. This replaces itself with the results once the response arrives.
+- **Submit button:** Shows an inline spinner and becomes disabled (unchanged behavior — prevents duplicate submissions).
+- **Results area:** Instead of a bare spinner + text, shows **3 skeleton placeholder cards** sized to match real recommendation cards, with a slow left-to-right shimmer sweep (CSS gradient animation, ~1.5s loop, respects reduced-motion — see Section 11). A short status line above the skeletons ("Finding your matches…") remains for screen-reader/text clarity. This replaces itself with real cards once the response arrives.
 
-### Error / Validation States
-- **Field-level validation errors** (invalid/out-of-range budget, zero priorities selected, blocked 4th priority): shown as small inline text directly below the specific field, in the muted red/amber tone, without a full banner — fast and localized feedback.
-- **Request-level errors** (API error, missing API key/config): shown as a **subtle banner** at the top of the form — dark card background, a thin muted red/amber left border, a small warning icon, and off-white text describing the problem plus a way to retry (e.g., "Something went wrong. Please try again."). Configuration errors never reveal internal details (e.g., no raw error messages or key names).
-- **Disclaimer:** A persistent, low-emphasis note (secondary-gray text, small font) near the form and/or results reminds the user that prices, availability, and maintenance costs are AI-generated estimates, not real-time market data, and should be verified before purchase.
+### Validation / Error States
+- **Field-level validation errors** (invalid/out-of-range budget, zero priorities selected, blocked 4th priority): small inline text directly below the field, in `--color-danger`, with a small inline icon. On the first failed submit attempt, the invalid field gets one brief "shake" micro-animation (Section 11) to draw the eye — still localized, not a full banner.
+- **Request-level errors** (API error, missing config): a banner at the top of the form — graphite surface, a thin `--color-warning`/`--color-danger` left border, small warning icon, off-white message text, and a retry affordance. Adds a brief slide-down/fade-in entrance (Section 11). Configuration errors never reveal internal details (no raw error messages, stack traces, or env var names) — unchanged from AGENTS.md Section 5/6.
+- **Disclaimer:** Persistent, low-emphasis secondary-gray note near the form/results, unchanged in content and placement.
 
-### Long AI Response
-- Cards use flexible height (no fixed/truncated height) so longer pros/cons lists or notes simply make the card taller without breaking the grid layout or overlapping adjacent cards.
+## 11. Motion & Animation
+
+Motion stays "moderate but calm" — enough to feel crafted, never flashy or distracting.
+
+- **Durations/easing:** 150–250ms for micro-interactions (hover, focus, selection), 300–400ms for entrances (cards, banners). Standard easing: `ease-out` for entrances, `ease` for hover/active toggles.
+- **Allowed effects:**
+  - Priority/Vehicle Type icon cards: on hover, a slight lift (`translateY(-2px)`) and border brightening; on selection, border + soft accent-tint fill transition in over ~150ms (no bounce/scale pop).
+  - Buttons: slight lift + accent-hover color shift on hover; a brief "pressed" scale (`scale(0.98)`) on click.
+  - Recommendation cards: fade+rise entrance (`opacity 0→1`, `translateY(8px→0)`) staggered slightly per card (~60ms offset) when results first render; lift on hover (Section 8).
+  - Loading skeletons: shimmer sweep as described in Section 10.
+  - Error banner: slide-down/fade-in entrance; invalid field: single short shake (≈300ms, small amplitude) on failed submit.
+- **Explicitly avoided:** parallax scrolling, auto-playing carousels, continuous looping attention-grabbers outside the loading shimmer, bouncy/elastic easing, and any animation on page load beyond the first results render.
+- **Reduced motion:** All transitions/animations are wrapped so `@media (prefers-reduced-motion: reduce)` disables shimmer sweeps, shakes, lifts, and entrance transitions, falling back to instant state changes. This is a new accessibility requirement introduced by this redesign.
+
+## 12. Accessibility Notes
+
+- Maintain WCAG AA contrast for text against both `--color-bg` and `--color-surface` (verify `--color-text-secondary` and `--color-text-muted` meet 4.5:1/3:1 thresholds respectively where used for body vs. large/meta text).
+- All original SVG icons (logomark, hero illustration, vehicle-type icons) are decorative and marked `aria-hidden="true"`, exactly like the existing priority icons — meaning conveyed by adjacent text labels, not icon shape alone.
+- Sticky header and hero CTA scroll targets must not trap focus; smooth-scroll respects `prefers-reduced-motion` (jumps instantly instead of animating scroll).
+- Skeleton loading state keeps an accessible text equivalent ("Finding your matches…") for screen readers, not just the shimmer visual.
+
+## 13. What Stays the Same
+
+Per [AGENTS.md](./AGENTS.md), this redesign does not change:
+- Form fields, defaults, validation rules, or the data sent to the API (PRD Section 5).
+- The `/api/recommend` contract, the AI prompt/instructions, or any server-side logic (PRD Section 6–7).
+- Security rules (API key handling, error message content) in AGENTS.md Section 5.
+- The 8 acceptance-criteria states in PRD Section 8 — only their visual presentation (Section 10 above).
+- Scope exclusions in PRD Section 9 (no accounts, no live inventory, no VIN lookup, etc.).

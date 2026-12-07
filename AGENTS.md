@@ -57,13 +57,15 @@ Keep the structure flat and minimal. Do not introduce additional pages, routes, 
 ## 4. Design and UI Requirements
 
 Implement the visual design exactly as specified in [DESIGN.md](./DESIGN.md), including:
-- Color palette: dark navy/charcoal background (`#101820`), card surface (`#1C2633`), blue accent (`#3B82F6`), off-white primary text (`#F8FAFC`), muted gray secondary text (`#94A3B8`), subtle borders (`#334155`). No gradients, neon colors, or flashy effects.
-- Typography: Inter for everything, with a system sans-serif fallback; hierarchy built via font weight, not multiple families.
-- Layout: single page, simple header, centered content with `max-width: 1200px`, form in a card, priorities as selectable icon cards (not checkboxes), recommendation cards in a responsive grid.
+- Color palette: charcoal background (`#0B0C0F`), graphite surfaces (`#17191D`, `#1F2126`), blue accent (`#3B82F6`) with a low-opacity accent-soft tint for selected states, silver-white primary text (`#F2F3F5`), silver-gray secondary text (`#9CA3AF`), hairline borders (`#2A2D33`). No gradients beyond the hero glow/hairline highlights, no neon colors or flashy effects.
+- Typography: Inter for all UI/body text; Space Grotesk reserved only for the hero headline and major section headings; hierarchy otherwise built via font weight, not multiple families.
+- Layout: single page (Header → Hero → How It Works → Form → Results), sticky header with logomark + two anchor nav links, centered content with `max-width: 1200px`, form in a card, Vehicle Type and Priorities as selectable icon cards (not checkboxes/plain pills), recommendation cards in a responsive grid.
+- All automotive "imagery" (logomark, hero illustration, vehicle-type icons) is original hand-drawn line-art SVG — never stock photography or a real manufacturer's likeness/logo.
 - Pros/cons: side-by-side lists with small check/x icons tinted green/red — never full colored backgrounds.
-- Responsive behavior: standard breakpoints (~640px, ~1024px); priority icon cards stay 2-per-row on mobile; recommendation cards go 1-per-row on mobile.
-- Loading state: spinner on the submit button plus spinner + short status text in the results area.
-- Errors: subtle banner (muted border + icon) for request-level errors; inline text below the field for field-level validation errors.
+- Responsive behavior: standard breakpoints (~640px, ~1024px); priority/vehicle-type icon cards stay 2-per-row on mobile; recommendation cards go 1-per-row on mobile; header nav links hide below 640px.
+- Loading state: spinner on the submit button plus skeleton placeholder cards (shimmer) in the results area.
+- Errors: subtle banner (muted border + icon) for request-level errors; inline text below the field (plus a one-time shake on first invalid submit) for field-level validation errors.
+- Motion stays subtle per DESIGN.md Section 11 and must respect `prefers-reduced-motion`.
 
 If a design detail is ambiguous, follow the closest existing pattern in DESIGN.md rather than inventing a new style.
 
