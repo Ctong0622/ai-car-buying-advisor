@@ -78,9 +78,9 @@ I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app
 
 ## User Test
 
-I asked a friend to test the deployed website, and the overall feedback was very positive.
+My friend Larry Liu tested the deployed website. His feedback was very positive overall, and he didn't run into any major issues.
 
-One idea that came out of the test: adding photos of the recommended vehicles could make the website more helpful for people who aren't familiar with different car models. I'm not adding this now, but it's something I'd like to add in the future.
+His one suggestion was to add photos of the recommended vehicles, so users could better recognize and understand the different car models being suggested. I'm not adding this now, but it's something I'd like to add in the future.
 
 ## AI Output I Didn't Accept As-Is
 
