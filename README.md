@@ -4,7 +4,9 @@
 
 AI Car Buying Advisor is a simple website that helps someone figure out which car to buy. You fill out a short form with your budget, whether you want new or used, what type of vehicle you're looking for, and your top priorities. The site sends that information to an AI model with instructions written specifically for car buying, and you get back up to three personalized vehicle recommendations, each with an explanation of why it fits, pros, cons, a reliability note, and an estimated maintenance cost note.
 
-This is not a general chatbot wrapper. The form data goes through a server-side function that builds a structured prompt, and the AI is told exactly what to consider (budget, condition, priorities) and how to format its answer.
+From there, you can check each recommended vehicle against **official NHTSA safety recall data** for a specific model year, and ask the built-in **"Ask AI Advisor" chatbot** follow-up questions about the recommendations you just got — like which one is most reliable or cheapest to maintain.
+
+This is not a general chatbot wrapper. The form data goes through a server-side function that builds a structured prompt, and the AI is told exactly what to consider (budget, condition, priorities) and how to format its answer. The same is true of the chatbot and the recall lookup: both go through their own server-side endpoints with their own validation, rather than exposing any API directly to the browser.
 
 ## Who This Is For
 
@@ -24,7 +26,9 @@ The target user is a college student in the United States who is planning to buy
 6. Click "Get Recommendations," or click "Clear Form" if you'd rather reset everything and start over.
 7. Read the up to three recommendations that come back, each with why it fits, pros, cons, a reliability note, and a maintenance note.
 8. Click "View Vehicle Photos" on any recommendation to open a Google Images search for that car in a new tab.
-9. You can change any of your answers and submit again, or click "Clear Form" to reset, without reloading the page.
+9. Click "Check Safety Recalls" on any recommendation to open a modal with official NHTSA recall data for that vehicle. If the recommendation covers more than one model year, use the year selector inside the modal to narrow the results to a specific year.
+10. Scroll down to the "Ask AI Advisor" section below your recommendations and ask a follow-up question (or tap one of the suggested questions) to get more context on reliability, maintenance, or how the recommendations compare.
+11. You can change any of your answers and submit again, or click "Clear Form" to reset everything — including the recall modal and the chatbot conversation — without reloading the page.
 
 ## Core Features
 
@@ -34,18 +38,21 @@ The target user is a college student in the United States who is planning to buy
 4. **View Vehicle Photos** — each recommendation card has a button that opens a Google Images search for that exact make/model/year in a new tab, so users can actually see what the car looks like.
 5. **Clear Form** — a button next to "Get Recommendations" that resets the budget, condition, vehicle type, and priorities to their defaults and clears any recommendations or errors, without reloading the page.
 6. **Helpful Warnings** — a persistent disclaimer reminding users that prices and maintenance costs are AI-generated estimates, not real-time market data, and to verify current prices and vehicle condition before buying.
-7. **Responsive Design** — the layout stays readable and usable on both laptop and phone screens.
+7. **Vehicle Safety Recalls** — a "Check Safety Recalls" button on each recommendation card opens a modal showing real, official NHTSA recall data (component, summary, consequence, remedy) for that make/model/year, with a year selector when a recommendation spans multiple model years.
+8. **Ask AI Advisor Chatbot** — a context-aware chatbot below the recommendations lets users ask follow-up questions (e.g., "Which car is the most reliable?") and get answers informed by their budget, priorities, and the exact recommendations on screen.
+9. **Responsive Design** — the layout stays readable and usable on both laptop and phone screens.
 
 ## Technologies Used
 
 - **HTML, CSS, JavaScript (no framework)** — the whole frontend is plain, hand-written code with no build step. Keeps the project small and easy to reason about.
-- **Vercel serverless functions (Node.js)** — [api/recommend.js](./api/recommend.js) runs server-side, so the AI API key never reaches the browser.
-- **[OpenRouter API](https://openrouter.ai/docs)** — the AI provider used to generate the recommendations, using the class-provided API key and instructor-authorized model.
+- **Vercel serverless functions (Node.js)** — [api/recommend.js](./api/recommend.js), [api/recalls.js](./api/recalls.js), and [api/chat.js](./api/chat.js) all run server-side, so the AI API key never reaches the browser and every external API call is validated before and after it happens.
+- **[OpenRouter API](https://openrouter.ai/docs)** — the AI provider used to generate the recommendations and power the "Ask AI Advisor" chatbot, using the class-provided API key and instructor-authorized model.
+- **[NHTSA Recalls API](https://api.nhtsa.gov/recalls/recallsByVehicle)** — the free, public, no-API-key-required U.S. government API used to look up official vehicle safety recalls by make/model/model year.
 - **Google Fonts (Inter, Space Grotesk)** — Inter for all body/UI text, Space Grotesk reserved for the hero headline and section headings.
-- **Vercel** — hosting and deployment for both the static frontend and the serverless function.
+- **Vercel** — hosting and deployment for the static frontend and all three serverless functions.
 - **Git / GitHub** — version control and project history.
 
-## How the AI Feature Works
+## How the AI Recommendations Work
 
 1. The user submits the form, and the frontend sends the raw inputs as JSON to the site's own `/api/recommend` endpoint — it never calls OpenRouter directly.
 2. [api/recommend.js](./api/recommend.js) validates the inputs again on the server (budget range, allowed condition/vehicle type values, 1–3 priorities), since client-side validation can be bypassed.
@@ -53,6 +60,44 @@ The target user is a college student in the United States who is planning to buy
 4. The function calls the OpenRouter API with that prompt, with a timeout so a slow response doesn't hang the page.
 5. The AI's reply is expected to be JSON. The function tries to parse it directly, then falls back to pulling JSON out of a code fence or stray text if needed, and sanitizes every field (trims strings, limits pros/cons to a max length, drops incomplete recommendations) before sending it back to the frontend.
 6. If anything fails along the way — the API key is missing, the request times out, the AI returns bad data — the function returns a generic, friendly error message and never leaks internal details like variable names or stack traces.
+
+## How the NHTSA Safety Recalls Feature Works
+
+Each recommendation card has a "Check Safety Recalls" button that opens a modal with **real, official recall data** — this feature does not use AI at all, so nothing here is generated or guessed.
+
+- **Data source:** the [NHTSA Recalls API](https://api.nhtsa.gov/recalls/recallsByVehicle), documented on NHTSA's own [Datasets and APIs](https://www.nhtsa.gov/nhtsa-datasets-and-apis) page. It's free, public, and doesn't require an API key.
+- **Example request:** `GET https://api.nhtsa.gov/recalls/recallsByVehicle?make=honda&model=cr-v&modelYear=2019` returns a JSON object like:
+  ```json
+  {
+    "Count": 8,
+    "Message": "Results returned successfully",
+    "results": [
+      {
+        "NHTSACampaignNumber": "19V865000",
+        "Component": "STRUCTURE:FRAME AND MEMBERS",
+        "Summary": "Honda (American Honda Motor Co.) is recalling certain 2019-2020 CR-V vehicles. The rear subframe bolts were improperly manufactured and may loosen...",
+        "Consequence": "A separated rear subframe reduces vehicle handling and can suddenly disable the vehicle, increasing the risk of a crash.",
+        "Remedy": "Honda will notify owners, and dealers will inspect the rear subframe bolts and retorque them or replace them, as necessary, free of charge...",
+        "ReportReceivedDate": "05/12/2019"
+      }
+    ]
+  }
+  ```
+- [api/recalls.js](./api/recalls.js) takes a recommendation's make, model, and model-year range, validates it server-side, calls the NHTSA API once per model year in that range, then merges, de-duplicates (by campaign number), and sorts the results before sending them to the frontend.
+- In the modal, each recall shows up as its own collapsible section headed by the affected **component**, with the summary, consequence, remedy, and a "View on NHTSA.gov" link when expanded. A year selector lets the user narrow results to one specific model year when a recommendation spans several years. Everything is clearly labeled **"Official NHTSA Data,"** so it's never confused with the AI-generated recommendation text above it.
+- If a model year has no open recalls, the modal says "No NHTSA recall records found for this model year." instead of leaving the modal blank or implying the vehicle is recall-free forever.
+- **Important distinction:** this is model-level recall data, not a vehicle history report. It tells you whether *that make, model, and model year* has any open manufacturer recall campaigns — it does **not** check any specific vehicle's VIN, so it can't confirm whether a particular car you're looking at is actually affected or whether a recall has already been repaired. The modal repeats this as a persistent note, and recommends checking a specific vehicle's VIN (e.g., through NHTSA's own VIN lookup or a service like CARFAX) before buying.
+
+## How the Ask AI Advisor Chatbot Works
+
+"Ask AI Advisor" is a follow-up chatbot that appears below the recommendations once they've loaded, so users can ask in-context questions instead of just reading static cards.
+
+- **Contextual by design:** every message sent to [api/chat.js](./api/chat.js) includes the user's budget, condition, vehicle type, and priorities, plus the full list of recommendations currently on screen (make/model/year, price range, why it fits, pros/cons, reliability and maintenance notes). The AI is instructed to answer using that context rather than inventing new vehicles or prices.
+- **Multi-turn conversations:** the chat keeps the recent back-and-forth (up to the last 10 messages) and sends it along with each new message, so follow-up questions like "what about the second one?" still make sense.
+- **Suggested questions:** three one-tap chips — "Which car is the most reliable?", "Which car has the lowest maintenance cost?", and "Which car is best for daily driving?" — populate and send a question for users who aren't sure what to ask.
+- **Conversation reset:** the chat clears itself (and the section hides again) whenever the user clicks "Clear Form" or submits the form for a new set of recommendations, so an old conversation can never be mistaken for describing whatever is currently on screen.
+- **Security:** just like `api/recommend.js`, the OpenRouter API key and model name live only in server-side environment variables. The frontend only ever calls the site's own `/api/chat` endpoint, never OpenRouter directly, and every fetch call checks `response.ok` and is wrapped in a try/catch so network failures show a friendly message instead of breaking the page.
+- **Clearly AI-generated:** a disclaimer inside the chat section reminds users that chatbot answers are AI-generated estimates, not verified NHTSA recall data, and points them back to "Check Safety Recalls" for official recall information.
 
 ## What I Learned
 
@@ -82,6 +127,30 @@ I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app
 | 10 | Clear Form — clicking the button resets budget, condition, vehicle type, and priorities to their defaults and clears recommendations/errors, without reloading the page | ✅ Pass |
 
 Tests #6 and #8 couldn't be done safely on the live production site without breaking it for real users, so I tested them locally instead. I ran the actual, unmodified `api/recommend.js` function in an isolated local environment — once with an invalid API key (to trigger a real API error from OpenRouter) and once with no API key or model set at all (to simulate missing configuration). The production API key and Vercel settings were never touched. In both cases, the website showed a friendly, generic error message, kept everything the user had already entered in the form, let the user try again right away, and never exposed any internal details like the API key, model name, or raw error messages.
+
+### NHTSA Safety Recalls Tests
+
+**Production:** On December 8, 2026, I manually tested the deployed site — clicked "Check Safety Recalls" on a recommendation card and confirmed the modal opened and loaded real NHTSA recall data for a real vehicle. ✅ Pass (basic smoke test on the live site)
+
+**Local development testing (not on production):** Since this API needs no key, `api/recalls.js` was tested directly against the real, live NHTSA API (no mocking) for several cases: recalls found, no recalls found for a clean model year, and invalid make/model/year input. The modal itself was also tested in a local browser — loading, success, and error states, the year selector, scrollable collapsible recall sections, closing via the close button, Escape key, and outside click, and the layout on both desktop and mobile widths.
+
+### Ask AI Advisor Chatbot Tests
+
+**Production:** On December 8, 2026, I manually tested the deployed site — after getting recommendations, I sent a message to "Ask AI Advisor" and got back a real AI-generated reply. ✅ Pass (basic smoke test on the live site)
+
+**Local development testing (not on production):** My local environment has no OpenRouter API key configured, so the full AI-reply path couldn't be run against the real OpenRouter API locally. Input validation, rate limiting, and the "missing API configuration" error path were tested directly against the real, unmodified `api/chat.js` function, the same way tests #6 and #8 above were. The rest of the flow — a successful AI reply rendering correctly, conversation history being sent along with follow-up questions, the suggested-question chips, the "Try Again" retry action, the character limit, and the chat resetting on "Clear Form" or a new set of recommendations — was tested in a local browser using a simulated (mocked) `/api/chat` response standing in for a real AI reply, since no real key was available in that environment. The production smoke test above confirms the real OpenRouter path also works end to end.
+
+## Post-Demo Improvements Based on Professor Feedback
+
+After presenting the first version of this project (the Car Preference Form plus AI Recommendations), my professor suggested two improvements during the demo: give users a way to check real vehicle safety information instead of relying only on AI-generated notes, and let users ask natural-language follow-up questions about their recommendations instead of only reading static cards.
+
+- **External vehicle safety data API:** I added the NHTSA Safety Recalls feature, which checks each recommendation's make/model/year range against the official NHTSA Recalls API — no AI involved, no API key required. See "How the NHTSA Safety Recalls Feature Works" above.
+  - [Document post-demo improvements based on professor feedback](https://github.com/Ctong0622/ai-car-buying-advisor/commit/10f599360b70331bbd513db7200bcfa47fab8e09) — wrote both features' requirements into PRD.md and DESIGN.md first.
+  - [Implement NHTSA safety recalls API with responsive modal](https://github.com/Ctong0622/ai-car-buying-advisor/commit/4245fec51531bc56d79d4045810c08ded496bbe3) — built and shipped the feature.
+- **Interactive AI chatbot:** I added "Ask AI Advisor," a context-aware chatbot that lets users ask follow-up questions about their specific recommendations instead of only reading the static cards. See "How the Ask AI Advisor Chatbot Works" above.
+  - [Implement contextual AI chatbot based on professor feedback](https://github.com/Ctong0622/ai-car-buying-advisor/commit/e3a3b5abf576544a52b23fd28972c9de09c87f37) — built and shipped the feature.
+
+Both features reuse the same patterns as the original AI Recommendations feature — server-side validation, request timeouts, and generic, non-leaking error messages — rather than introducing new ones, so the project's security and error-handling approach stayed consistent as it grew.
 
 ## User Test
 
