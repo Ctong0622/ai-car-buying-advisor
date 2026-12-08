@@ -224,6 +224,41 @@
     });
   }
 
+  // Calls the new /api/recalls endpoint (see api/recalls.js) with a
+  // recommendation's make/model/model-year range. Returns the normalized
+  // { count, recalls, years } payload on success. Never fabricates recall
+  // data: any network failure, non-OK response, or unparseable body is
+  // surfaced as a thrown Error for the caller to render as an error state.
+  async function requestRecalls(payload) {
+    var response;
+    try {
+      response = await fetch('/api/recalls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (networkError) {
+      throw new Error('Unable to reach the safety recalls service. Please check your connection and try again.');
+    }
+
+    var data = null;
+    try {
+      data = await response.json();
+    } catch (parseError) {
+      data = null;
+    }
+
+    if (!response.ok) {
+      throw new Error((data && data.error) || 'Unable to check safety recalls right now. Please try again.');
+    }
+
+    if (!data || !Array.isArray(data.recalls)) {
+      throw new Error('The safety recalls service returned an unexpected response. Please try again.');
+    }
+
+    return data;
+  }
+
   /* ---------- Rendering recommendations ---------- */
 
   function iconMarkup(type) {
@@ -268,6 +303,37 @@
     '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />' +
     '<circle cx="12" cy="13.5" r="3.2" /></svg>';
 
+  // Triangular alert glyph for the "Check Safety Recalls" button — original
+  // line art, tinted via CSS with --color-warning (DESIGN.md Section 14).
+  var ALERT_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 3.5L21 19.5H3L12 3.5z" />' +
+    '<line x1="12" y1="9.5" x2="12" y2="14" />' +
+    '<circle cx="12" cy="16.8" r="0.6" fill="currentColor" stroke="none" /></svg>';
+
+  // Same warning glyph already used in the form's request-level error banner
+  // (index.html #form-banner), reused here so the recalls error state shares
+  // the identical visual language (DESIGN.md Section 10/14).
+  var WARNING_ICON =
+    '<svg class="form-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9" />' +
+    '<line x1="12" y1="8" x2="12" y2="13" />' +
+    '<line x1="12" y1="16" x2="12.01" y2="16" /></svg>';
+
+  // "X" close glyph for the Safety Recalls modal header.
+  var CLOSE_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg>';
+
+  var RECALLS_DISCLAIMER_TEXT =
+    'This shows official U.S. government (NHTSA) manufacturer recall campaigns for this make, model, and ' +
+    'model-year range. It is not a vehicle history report (like CARFAX) and does not check this specific ' +
+    "vehicle's accident, title, or ownership history \u2014 always verify a specific vehicle's history and " +
+    'recall status by VIN before buying.';
+
   // Builds a "View Vehicle Photos" link that opens a Google Images search for
   // the recommended vehicle in a new tab. This only constructs a URL the
   // browser already knows how to open — no new API calls or dependencies.
@@ -280,6 +346,368 @@
     link.innerHTML = CAMERA_ICON + '<span>View Vehicle Photos</span>';
     link.setAttribute('aria-label', 'View photos of ' + makeModelYear + ' (opens in a new tab)');
     return link;
+  }
+
+  /* ---------- Safety Recalls (PRD.md Section 12 / DESIGN.md Section 14) ----------
+     A single shared modal <dialog> (created lazily below) is reused by every
+     recommendation card's "Check Safety Recalls" button, so the card itself
+     always stays compact — recall content renders in the modal, never inline
+     in the card. Each card still keeps its own idle/loading/success/error
+     state, fetched data, and selected model year in its own closure, so
+     checking recalls on one card never affects any other card. Official
+     NHTSA data is only ever rendered from a real API response — nothing
+     here is AI-generated or fabricated on failure. */
+
+  function buildYearRangeLabel(start, end) {
+    return start === end ? String(start) : start + '\u2013' + end;
+  }
+
+  // Lazily creates the single shared Safety Recalls modal and exposes a
+  // small API for opening it on behalf of a given card (by index) and for
+  // checking which card is currently "active" so an in-flight fetch from a
+  // card that's no longer showing never writes into the wrong content.
+  function createRecallsModal() {
+    var dialog = null;
+    var titleEl = null;
+    var bodyEl = null;
+    var activeIndex = null;
+    var lastTriggerButton = null;
+
+    function ensureCreated() {
+      if (dialog) {
+        return;
+      }
+
+      dialog = document.createElement('dialog');
+      dialog.className = 'recalls-modal';
+      dialog.setAttribute('aria-labelledby', 'recalls-modal-title');
+      dialog.innerHTML =
+        '<div class="recalls-modal-header">' +
+        '<h3 class="recalls-modal-title" id="recalls-modal-title"></h3>' +
+        '<button type="button" class="recalls-modal-close" aria-label="Close safety recalls">' +
+        CLOSE_ICON + '</button></div>' +
+        '<div class="recalls-modal-body"></div>';
+      document.body.appendChild(dialog);
+
+      titleEl = dialog.querySelector('.recalls-modal-title');
+      bodyEl = dialog.querySelector('.recalls-modal-body');
+
+      dialog.querySelector('.recalls-modal-close').addEventListener('click', function () {
+        dialog.close();
+      });
+
+      // Clicking the dimmed backdrop closes the modal: a native click on
+      // ::backdrop reports the <dialog> element itself as the event target,
+      // so this also covers any click that isn't on a child element.
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) {
+          dialog.close();
+        }
+      });
+
+      // The Escape key already triggers the dialog's native close behavior;
+      // on close (by close button, Escape, or backdrop click), return focus
+      // to whichever button opened it.
+      dialog.addEventListener('close', function () {
+        activeIndex = null;
+        if (lastTriggerButton) {
+          lastTriggerButton.focus();
+        }
+      });
+    }
+
+    function open(index, triggerButton, titleText) {
+      ensureCreated();
+      activeIndex = index;
+      lastTriggerButton = triggerButton;
+      titleEl.textContent = titleText;
+      bodyEl.innerHTML = '';
+      if (!dialog.open && typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      }
+    }
+
+    function isActive(index) {
+      return activeIndex === index;
+    }
+
+    function getBody() {
+      return bodyEl;
+    }
+
+    return { open: open, isActive: isActive, getBody: getBody };
+  }
+
+  var recallsModal = createRecallsModal();
+
+  function buildSafetyRecallsControl(rec, index) {
+    // No button at all if the recommendation's make/model/year range
+    // couldn't be determined (PRD.md Section 12, "Unparseable Recommendation").
+    if (!rec.make || !rec.model || !rec.modelYearStart || !rec.modelYearEnd) {
+      return null;
+    }
+
+    var state = {
+      status: 'idle', // idle | loading | success | error
+      data: null, // { count, recalls, years } from the last successful fetch
+      errorMessage: '',
+      selectedYear: 'all'
+    };
+
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'rec-recalls-btn';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.innerHTML =
+      ALERT_ICON + '<span class="btn-spinner" aria-hidden="true"></span>' +
+      '<span class="rec-recalls-btn-label">Check Safety Recalls</span>';
+
+    function appendDisclaimer(container) {
+      var disclaimer = document.createElement('p');
+      disclaimer.className = 'recalls-disclaimer';
+      disclaimer.textContent = RECALLS_DISCLAIMER_TEXT;
+      container.appendChild(disclaimer);
+    }
+
+    function getFilteredRecalls() {
+      var recalls = (state.data && state.data.recalls) || [];
+      if (state.selectedYear === 'all') {
+        return recalls;
+      }
+      var year = Number(state.selectedYear);
+      return recalls.filter(function (recall) {
+        return Array.isArray(recall.matchedYears) && recall.matchedYears.indexOf(year) !== -1;
+      });
+    }
+
+    function buildYearSelect() {
+      var wrap = document.createElement('div');
+      wrap.className = 'recalls-year-select-wrap';
+
+      var selectId = 'recalls-year-' + index;
+      var label = document.createElement('label');
+      label.className = 'recalls-year-label';
+      label.setAttribute('for', selectId);
+      label.textContent = 'Model year';
+      wrap.appendChild(label);
+
+      var select = document.createElement('select');
+      select.className = 'recalls-year-select';
+      select.id = selectId;
+
+      var allOption = document.createElement('option');
+      allOption.value = 'all';
+      allOption.textContent = 'All years (' + buildYearRangeLabel(rec.modelYearStart, rec.modelYearEnd) + ')';
+      select.appendChild(allOption);
+
+      for (var year = rec.modelYearStart; year <= rec.modelYearEnd; year++) {
+        var option = document.createElement('option');
+        option.value = String(year);
+        option.textContent = String(year);
+        select.appendChild(option);
+      }
+
+      select.value = state.selectedYear;
+      select.addEventListener('change', function () {
+        state.selectedYear = select.value;
+        renderModalBody();
+      });
+
+      wrap.appendChild(select);
+      return wrap;
+    }
+
+    // Each recall renders as a collapsible <details>/<summary> section
+    // headed by its affected component (DESIGN.md Section 14), so a modal
+    // with many recalls stays scannable. Starts collapsed.
+    function buildRecallEntry(recall) {
+      var entry = document.createElement('details');
+      entry.className = 'recall-entry';
+
+      var summary = document.createElement('summary');
+      summary.className = 'recall-entry-summary';
+      summary.textContent = recall.component || 'Recall details';
+      entry.appendChild(summary);
+
+      var content = document.createElement('div');
+      content.className = 'recall-entry-content';
+
+      if (recall.summary) {
+        var summaryText = document.createElement('p');
+        summaryText.className = 'recall-entry-text';
+        summaryText.textContent = recall.summary;
+        content.appendChild(summaryText);
+      }
+
+      if (recall.consequence) {
+        var consequence = document.createElement('p');
+        consequence.className = 'recall-entry-text';
+        consequence.textContent = 'Consequence: ' + recall.consequence;
+        content.appendChild(consequence);
+      }
+
+      if (recall.remedy) {
+        var remedy = document.createElement('p');
+        remedy.className = 'recall-entry-text';
+        remedy.textContent = 'Remedy: ' + recall.remedy;
+        content.appendChild(remedy);
+      }
+
+      var meta = document.createElement('p');
+      meta.className = 'recall-entry-meta';
+      var metaParts = [];
+      if (recall.campaignNumber) {
+        metaParts.push('NHTSA Campaign ' + recall.campaignNumber);
+      }
+      if (recall.reportDate) {
+        metaParts.push('Reported ' + recall.reportDate);
+      }
+      meta.textContent = metaParts.join(' \u00b7 ');
+
+      if (recall.campaignNumber) {
+        var link = document.createElement('a');
+        link.className = 'recall-entry-link';
+        link.href = 'https://www.nhtsa.gov/recalls?nhtsaId=' + encodeURIComponent(recall.campaignNumber);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'View on NHTSA.gov';
+        meta.appendChild(document.createTextNode(' \u00b7 '));
+        meta.appendChild(link);
+      }
+
+      content.appendChild(meta);
+      entry.appendChild(content);
+      return entry;
+    }
+
+    function renderModalBody() {
+      // Another card's button may have opened (and the user may have
+      // closed) the modal since this fetch started; only touch the DOM if
+      // this card is still the one the modal is showing.
+      if (!recallsModal.isActive(index)) {
+        return;
+      }
+
+      var body = recallsModal.getBody();
+      body.innerHTML = '';
+
+      var badge = document.createElement('span');
+      badge.className = 'recalls-badge';
+      badge.textContent = 'Official NHTSA Data';
+      body.appendChild(badge);
+
+      if (state.status === 'loading') {
+        var loadingStatus = document.createElement('p');
+        loadingStatus.className = 'recalls-status';
+        loadingStatus.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Checking NHTSA recalls\u2026</span>';
+        body.appendChild(loadingStatus);
+
+        var skeleton = document.createElement('div');
+        skeleton.className = 'recalls-skeleton';
+        skeleton.setAttribute('aria-hidden', 'true');
+        skeleton.innerHTML =
+          '<div class="skeleton-line skeleton-line--text"></div><div class="skeleton-line skeleton-line--text short"></div>';
+        body.appendChild(skeleton);
+        return;
+      }
+
+      if (state.status === 'error') {
+        var errorBanner = document.createElement('div');
+        errorBanner.className = 'form-banner recalls-error-banner';
+        errorBanner.setAttribute('role', 'alert');
+        errorBanner.innerHTML = WARNING_ICON + '<span></span>';
+        errorBanner.querySelector('span').textContent =
+          state.errorMessage || 'Unable to check safety recalls right now. Please try again.';
+        body.appendChild(errorBanner);
+
+        var retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'recalls-retry-btn';
+        retryBtn.textContent = 'Try Again';
+        retryBtn.addEventListener('click', fetchRecalls);
+        body.appendChild(retryBtn);
+
+        appendDisclaimer(body);
+        return;
+      }
+
+      if (state.status === 'success') {
+        if (rec.modelYearStart !== rec.modelYearEnd) {
+          body.appendChild(buildYearSelect());
+        }
+
+        var filtered = getFilteredRecalls();
+
+        if (filtered.length === 0) {
+          var emptyMsg = document.createElement('p');
+          emptyMsg.className = 'recalls-empty';
+          emptyMsg.textContent = 'No NHTSA recall records found for this model year.';
+          body.appendChild(emptyMsg);
+        } else {
+          // The truncation note only makes sense when viewing the full
+          // range, since the backend already caps the *merged* list before
+          // the per-year filter above ever runs.
+          var isTruncated = state.selectedYear === 'all' && state.data.count > state.data.recalls.length;
+          var summaryLine = document.createElement('p');
+          summaryLine.className = 'recalls-status';
+          summaryLine.textContent =
+            filtered.length + (filtered.length === 1 ? ' open recall found' : ' open recalls found') +
+            (isTruncated ? ' (showing the ' + state.data.recalls.length + ' most recent of ' + state.data.count + ')' : '') +
+            '.';
+          body.appendChild(summaryLine);
+
+          var list = document.createElement('div');
+          list.className = 'recalls-list';
+          filtered.forEach(function (recall) {
+            list.appendChild(buildRecallEntry(recall));
+          });
+          body.appendChild(list);
+        }
+
+        appendDisclaimer(body);
+      }
+    }
+
+    function fetchRecalls() {
+      state.status = 'loading';
+      button.disabled = true;
+      button.classList.add('is-loading');
+      renderModalBody();
+
+      requestRecalls({
+        make: rec.make,
+        model: rec.model,
+        modelYearStart: rec.modelYearStart,
+        modelYearEnd: rec.modelYearEnd
+      })
+        .then(function (data) {
+          state.status = 'success';
+          state.data = data;
+          state.selectedYear = 'all';
+        })
+        .catch(function (error) {
+          state.status = 'error';
+          state.errorMessage = error.message || 'Unable to check safety recalls right now. Please try again.';
+        })
+        .finally(function () {
+          button.disabled = false;
+          button.classList.remove('is-loading');
+          renderModalBody();
+        });
+    }
+
+    button.addEventListener('click', function () {
+      recallsModal.open(index, button, rec.makeModelYear + ' \u2014 Safety Recalls');
+      renderModalBody();
+
+      // Reuse the cached result when re-opening unless the previous attempt
+      // failed (PRD.md Section 12, step 6).
+      if (state.status === 'idle' || state.status === 'error') {
+        fetchRecalls();
+      }
+    });
+
+    return button;
   }
 
   function buildRecommendationCard(rec, index) {
@@ -350,8 +778,20 @@
       card.appendChild(footer);
     }
 
-    if (rec.makeModelYear) {
-      card.appendChild(buildVehiclePhotosLink(rec.makeModelYear));
+    var safetyRecallsBtn = buildSafetyRecallsControl(rec, index);
+
+    if (rec.makeModelYear || safetyRecallsBtn) {
+      var buttonsRow = document.createElement('div');
+      buttonsRow.className = 'rec-buttons-row';
+
+      if (rec.makeModelYear) {
+        buttonsRow.appendChild(buildVehiclePhotosLink(rec.makeModelYear));
+      }
+      if (safetyRecallsBtn) {
+        buttonsRow.appendChild(safetyRecallsBtn);
+      }
+
+      card.appendChild(buttonsRow);
     }
 
     return card;

@@ -182,8 +182,9 @@ function buildMessages(input) {
     '- Do not invent exact dealership prices and do not claim a specific vehicle is currently available at a specific dealer. All prices must be presented as estimated ranges.',
     '- Price, reliability, and maintenance information must be general estimates, not real-time market data, since prices fluctuate, especially for used vehicles. However, the app already labels these fields as AI-generated estimates in its own interface, so do NOT include the words "estimate", "estimated", or "approximately" inside the priceRange or maintenanceNote values themselves — just give the plain range or figure (for example priceRange: "$18,000-$22,000", not "Estimated $18,000-$22,000").',
     '- Use simple, easy-to-compare language suitable for someone unfamiliar with car shopping.',
+    '- Alongside makeModelYear, also return structured make, model, modelYearStart, and modelYearEnd fields so the app can look up official safety recalls without parsing your free-text string. make/model should be the plain manufacturer and model name (e.g. make: "Honda", model: "CR-V" — no year, no trim). modelYearStart and modelYearEnd are 4-digit numbers representing the recommended model-year range and must be consistent with the year(s) stated in makeModelYear (equal to each other if you are recommending a single model year).',
     '- Respond with ONLY valid JSON (no markdown, no code fences, no commentary) matching exactly this shape:',
-    '{"recommendations":[{"makeModelYear":string,"priceRange":string,"whyItFits":string,"pros":[string,...],"cons":[string,...],"reliabilityNote":string,"maintenanceNote":string}]}',
+    '{"recommendations":[{"makeModelYear":string,"make":string,"model":string,"modelYearStart":number,"modelYearEnd":number,"priceRange":string,"whyItFits":string,"pros":[string,...],"cons":[string,...],"reliabilityNote":string,"maintenanceNote":string}]}',
     '- Include at least 1 and at most 3 items in the recommendations array.',
     '- Each pros and cons array should contain 2 to 3 short items.'
   ].join('\n');
@@ -275,6 +276,94 @@ function stripRedundantEstimatePrefix(value) {
   return value.replace(/^(estimated|approx\.?|approximately)\s*:?\s*/i, '').trim();
 }
 
+/* ---------- Vehicle identity (make/model/model-year range) resolution ----------
+   PRD.md Section 12: the AI is asked to return structured make/model/
+   modelYearStart/modelYearEnd fields alongside makeModelYear so the Safety
+   Recalls lookup (api/recalls.js) doesn't depend on fragile text parsing. If
+   the model omits/garbles those fields, fall back to parsing them out of
+   makeModelYear with a simple pattern. If identity still can't be
+   determined, the recommendation simply won't get a "Check Safety Recalls"
+   button on the frontend (no fabricated make/model/year is ever returned). */
+
+const CURRENT_YEAR = new Date().getFullYear();
+
+function isPlausibleModelYear(year) {
+  return Number.isInteger(year) && year >= 1980 && year <= CURRENT_YEAR + 2;
+}
+
+function splitMakeModel(rest) {
+  const words = rest.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) {
+    return null;
+  }
+  return { make: words[0], model: words.slice(1).join(' ') };
+}
+
+// Parses patterns like "2019-2021 Honda CR-V" or "Honda CR-V 2019-2021"
+// (also accepts en/em dashes and a single year with no range).
+function parseVehicleIdentityFromText(makeModelYear) {
+  if (!makeModelYear) {
+    return null;
+  }
+  const text = makeModelYear.trim();
+
+  const leading = text.match(/^(\d{4})(?:\s*[-\u2013\u2014]\s*(\d{4}))?\s+(.+)$/);
+  if (leading) {
+    const split = splitMakeModel(leading[3]);
+    if (split) {
+      return {
+        make: split.make,
+        model: split.model,
+        modelYearStart: parseInt(leading[1], 10),
+        modelYearEnd: leading[2] ? parseInt(leading[2], 10) : parseInt(leading[1], 10)
+      };
+    }
+  }
+
+  const trailing = text.match(/^(.+?)\s+(\d{4})(?:\s*[-\u2013\u2014]\s*(\d{4}))?$/);
+  if (trailing) {
+    const split = splitMakeModel(trailing[1]);
+    if (split) {
+      return {
+        make: split.make,
+        model: split.model,
+        modelYearStart: parseInt(trailing[2], 10),
+        modelYearEnd: trailing[3] ? parseInt(trailing[3], 10) : parseInt(trailing[2], 10)
+      };
+    }
+  }
+
+  return null;
+}
+
+function resolveVehicleIdentity(rec, makeModelYear) {
+  const make = typeof rec.make === 'string' ? rec.make.trim() : '';
+  const model = typeof rec.model === 'string' ? rec.model.trim() : '';
+  const startRaw = typeof rec.modelYearStart === 'number' ? rec.modelYearStart : parseInt(rec.modelYearStart, 10);
+  const endRaw = typeof rec.modelYearEnd === 'number' ? rec.modelYearEnd : parseInt(rec.modelYearEnd, 10);
+
+  if (make && model && isPlausibleModelYear(startRaw) && isPlausibleModelYear(endRaw)) {
+    return {
+      make: make,
+      model: model,
+      modelYearStart: Math.min(startRaw, endRaw),
+      modelYearEnd: Math.max(startRaw, endRaw)
+    };
+  }
+
+  const fallback = parseVehicleIdentityFromText(makeModelYear);
+  if (fallback && isPlausibleModelYear(fallback.modelYearStart) && isPlausibleModelYear(fallback.modelYearEnd)) {
+    return {
+      make: fallback.make,
+      model: fallback.model,
+      modelYearStart: Math.min(fallback.modelYearStart, fallback.modelYearEnd),
+      modelYearEnd: Math.max(fallback.modelYearStart, fallback.modelYearEnd)
+    };
+  }
+
+  return null;
+}
+
 function sanitizeRecommendation(rec) {
   if (!rec || typeof rec !== 'object') {
     return null;
@@ -294,8 +383,17 @@ function sanitizeRecommendation(rec) {
   const reliabilityNote = typeof rec.reliabilityNote === 'string' ? rec.reliabilityNote.trim() : '';
   const maintenanceNote = typeof rec.maintenanceNote === 'string' ? stripRedundantEstimatePrefix(rec.maintenanceNote) : '';
 
+  // Safety Recalls (PRD.md Section 12): null here means the frontend won't
+  // render a "Check Safety Recalls" button for this card rather than showing
+  // one that can never succeed.
+  const vehicleIdentity = resolveVehicleIdentity(rec, makeModelYear);
+
   return {
     makeModelYear: makeModelYear,
+    make: vehicleIdentity ? vehicleIdentity.make : null,
+    model: vehicleIdentity ? vehicleIdentity.model : null,
+    modelYearStart: vehicleIdentity ? vehicleIdentity.modelYearStart : null,
+    modelYearEnd: vehicleIdentity ? vehicleIdentity.modelYearEnd : null,
     priceRange: priceRange,
     whyItFits: whyItFits,
     pros: pros,
