@@ -183,8 +183,8 @@ The following are explicitly deferred to a future version and are not part of th
 **Scope of this change:** Adds one new section to the page (a chat UI, below the Results area) and one new serverless endpoint. It **reuses the existing OpenRouter provider and configuration** (Sections 6–7; AGENTS.md Section 5) — no new AI provider, no new secrets. It does not change the Car Preference Form or the AI Recommendations feature/schema (beyond the Section 12 addition), and it does not add user accounts or server-side persistence — the chat conversation lives only in the browser tab's memory for the current session, consistent with the existing "no database/accounts" rule (Section 7).
 
 **User Flow:**
-1. The **"Ask Your AI Car Advisor"** chat section is not shown until the user has at least one successful set of recommendations on screen — consistent with the Results area's existing "nothing shown until success" pattern.
-2. Immediately after recommendations render, the chat section appears below the Results area with a short static greeting (no API call) inviting questions about reliability, maintenance costs, performance, or comparisons, plus a few optional one-tap example questions.
+1. The **"Ask AI Advisor"** chat section is not shown until the user has at least one successful set of recommendations on screen — consistent with the Results area's existing "nothing shown until success" pattern.
+2. Immediately after recommendations render, the chat section appears below the Results area with a short static greeting (no API call) inviting questions about reliability, maintenance costs, performance, or comparisons, plus a few optional one-tap example questions (e.g., "Which car is the most reliable?", "Which car has the lowest maintenance cost?", "Which car is best for daily driving?").
 3. The user types a question (or taps an example question) and sends it.
 4. While waiting, the chat shows a typing indicator and disables the input/send control to prevent duplicate sends.
 5. The AI's reply is appended to the conversation, informed by: the user's current budget, condition, vehicle type, and priorities, and the full current list of recommendations (make/model/year, price range, why it fits, pros/cons, reliability/maintenance notes).
@@ -204,7 +204,7 @@ The following are explicitly deferred to a future version and are not part of th
 1. **Hidden / Pre-Context State** — Before any successful recommendations exist, the chat section is not rendered at all.
 2. **Ready State** — Immediately after recommendations render, the chat section appears with a static greeting and example questions, with no API call yet.
 3. **Loading State** — After sending a message, a typing indicator shows and the input/send control is disabled until a reply or error arrives.
-4. **Success State** — A relevant question (e.g., "Which of these is most reliable?") returns an answer that references the current recommendations/context.
+4. **Success State** — A relevant question (e.g., "Which car is the most reliable?") returns an answer that references the current recommendations/context.
 5. **Off-Topic Question** — A question unrelated to car buying (e.g., asking for homework help) receives a polite redirect back to car-buying topics rather than an unrelated answer.
 6. **Empty/Invalid Message** — Attempting to send an empty or whitespace-only message is blocked client-side (the send control stays disabled); a message over the length cap is rejected with a clear inline message before sending.
 7. **API Error** — If the chat request fails or times out, a friendly inline error appears in the thread with a retry action, the typed message is preserved, and the rest of the page remains usable.
