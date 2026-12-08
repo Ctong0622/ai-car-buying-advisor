@@ -101,6 +101,7 @@ The form keeps its existing fields, order, defaults, and validation rules (PRD S
 - **Priorities control:** Keeps the existing 5 icon cards (Reliability, Performance, Comfort, Fuel Economy, Luxury) and the "choose 1–3" rule. Visual refinement only (Section 11 covers hover/selection animation): unselected cards use `--color-surface-raised` with `--color-border`; selected cards get an accent-blue border plus `--color-accent-soft` fill (not a solid blue fill) so the dark/calm palette is preserved even when several cards are selected at once.
 - **Field styling:** Inputs use `--color-surface-raised` background, `--color-border`, off-white text, `--color-accent` focus ring (`box-shadow` glow at low opacity, same mechanism as v1). Labels: Inter 600, small, with secondary-gray helper hints beneath.
 - **Submit button:** Right-aligned primary button, accent-blue fill, Inter 600 text, same spinner-on-submit behavior as before (Section 10), slightly larger touch target (min-height 48px) and a subtle hover lift (Section 11).
+- **Clear Form button (new):** A subtle secondary button placed directly beside the "Get Recommendations" button in the same action row — to its left on desktop, stacked above it on mobile (both full-width at that breakpoint, same as the submit button's existing responsive behavior). Visually quieter than the primary button so it never competes with it: transparent/`--color-surface-raised` background, 1px `--color-border` outline (brightening to `--color-border-strong` on hover, matching the existing button hover language), secondary-gray text, Inter 600, with a small reset/undo line-art icon to the left of the label (same single-weight icon style as the rest of the form/cards). Same min-height 48px touch target and hover-lift/press-scale micro-interactions as the other buttons (Section 11). It dims and becomes non-interactive while a request is loading, in sync with the submit button's disabled state (Section 10).
 
 ## 8. Recommendation Cards
 
@@ -124,8 +125,9 @@ The form keeps its existing fields, order, defaults, and validation rules (PRD S
 - **Hero:** Two columns ≥ 1024px; single column (text, then illustration) below that; illustration shrinks and drops to ~70% opacity on mobile to keep focus on the headline/CTA.
 - **How It Works:** Three columns ≥ 768px, stacks to one column below that.
 - **Form:** Two-column field grid ≥ 640px collapses to one column below it. Vehicle Type and Priorities icon-card grids stay at 2-per-row down to the smallest supported width (rather than fully stacking) to limit scroll length and keep tap targets comfortable.
+- **Form action row:** Below 640px, the "Clear Form" and "Get Recommendations" buttons stack full-width in a single column (Clear Form above Get Recommendations). At ≥ 640px they sit side by side, right-aligned as a pair, with Clear Form to the left of the primary submit button.
 - **Recommendation cards:** 3-per-row ≥ 1024px, 2-per-row 640–1023px, 1-per-row below 640px. The "View Vehicle Photos" button stays full-width within its card at every breakpoint, so it remains easy to tap on narrow mobile layouts as well as desktop.
-- **Touch targets:** All interactive controls (icon cards, pills, buttons, nav links, the photos button) maintain a minimum 44px (ideally 48px) tap height on touch devices.
+- **Touch targets:** All interactive controls (icon cards, pills, buttons, nav links, the photos button, the Clear Form button) maintain a minimum 44px (ideally 48px) tap height on touch devices.
 
 ## 10. Loading, Validation, and Error States
 
@@ -133,6 +135,7 @@ These continue to map to the 8 acceptance criteria in [PRD.md](./PRD.md); only t
 
 ### Loading State
 - **Submit button:** Shows an inline spinner and becomes disabled (unchanged behavior — prevents duplicate submissions).
+- **Clear Form button:** Becomes disabled in sync with the submit button for the duration of the request (dimmed, non-interactive), so the form can't be reset out from under an in-flight AI request.
 - **Results area:** Instead of a bare spinner + text, shows **3 skeleton placeholder cards** sized to match real recommendation cards, with a slow left-to-right shimmer sweep (CSS gradient animation, ~1.5s loop, respects reduced-motion — see Section 11). A short status line above the skeletons ("Finding your matches…") remains for screen-reader/text clarity. This replaces itself with real cards once the response arrives.
 
 ### Validation / Error States

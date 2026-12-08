@@ -33,7 +33,7 @@ v1 is intentionally limited to five features. No additional features are in scop
 6. User clicks the "Get Recommendations" button.
 7. While the request is processing, the website shows a loading indicator and disables the submit button to prevent duplicate submissions.
 8. On success, the website displays up to three AI-generated recommendations, each with: make/model/year range, estimated price range, why it fits (1 sentence), 2–3 pros, 2–3 cons, a reliability note, an estimated maintenance cost note, and a "View Vehicle Photos" button (Section 10).
-9. User may edit any form inputs and re-submit to get new recommendations, without needing to refresh or restart the page.
+9. User may edit any form inputs and re-submit to get new recommendations, without needing to refresh or restart the page. At any point (except while a request is in progress), the user may instead click "Clear Form" (Section 11) to reset the form to its defaults and clear any recommendations/errors.
 10. If the request fails, the website shows a friendly error message and lets the user try again without losing their entered inputs.
 
 ## 5. Input Validation Rules
@@ -113,3 +113,21 @@ The following are explicitly deferred to a future version and are not part of th
 - The search query is built from the recommendation's existing `makeModelYear` value (e.g., "2019-2021 Honda CR-V") and must be safely URL-encoded before being inserted into the Google Images URL.
 - This button is a convenience link only. It does not change the AI prompt/response shape (Section 6), does not add a new request to the serverless backend, and the photos shown on Google Images are not vetted or curated by this app — they are just a helpful visual reference, consistent with the existing disclaimer that all details should be independently verified before buying.
 - Works the same way on desktop and mobile (opens a new tab/window per the platform's normal behavior for `target="_blank"` links).
+
+## 11. Post-v1 Enhancement: Clear Form Button
+
+**Background:** A simple "Clear Form" control was requested so a user can reset the Car Preference Form to a blank/default state and start over without reloading the page.
+
+**Scope of this change:** A small addition alongside the existing Car Preference Form feature (Section 3, item 1) — no new v1 features, pages, APIs, or dependencies are introduced, and it does not alter the AI Recommendations logic (Section 6) in any way.
+
+- A **"Clear Form"** button sits next to the existing "Get Recommendations" button in the form's action row.
+- Clicking it, without reloading or navigating away from the page:
+  - Clears the budget field (and its live preview).
+  - Resets Condition back to its default, "Either" (Section 5).
+  - Resets Vehicle Type back to its default, "No Preference" (Section 5).
+  - Deselects all selected Priorities.
+  - Clears any field-level validation messages (budget, priorities) and any request-level error banner.
+  - Removes any previously displayed AI recommendations from the results area.
+- It is a client-side-only reset of the form and results UI; it never calls the serverless function or the AI provider.
+- While an AI request is in progress (Section 4, step 7), the "Clear Form" button is disabled, matching the existing submit-button disabling behavior, so the two controls stay in sync and avoid an inconsistent in-flight state.
+- Works the same way on desktop and mobile; the button remains a comfortable tap target per the Responsive Design feature (Section 3, item 5).
