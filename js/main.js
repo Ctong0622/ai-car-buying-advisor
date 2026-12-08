@@ -22,6 +22,7 @@
   var prioritiesError = document.getElementById('priorities-error');
   var priorityInputs = Array.prototype.slice.call(document.querySelectorAll('.priority-input'));
   var submitBtn = document.getElementById('submit-btn');
+  var clearBtn = document.getElementById('clear-btn');
   var formBanner = document.getElementById('form-banner');
   var formBannerMessage = document.getElementById('form-banner-message');
   var loadingIndicator = document.getElementById('loading-indicator');
@@ -62,6 +63,9 @@
   function setLoading(isLoading) {
     submitBtn.disabled = isLoading;
     submitBtn.classList.toggle('is-loading', isLoading);
+    if (clearBtn) {
+      clearBtn.disabled = isLoading;
+    }
     loadingIndicator.hidden = !isLoading;
     if (isLoading) {
       recommendationsGrid.innerHTML = '';
@@ -376,6 +380,36 @@
   // This is a developer aid only — it is never called automatically, and no
   // mock data is ever shown to a user as a real AI result.
   window.renderRecommendations = renderRecommendations;
+
+  /* ---------- Clear Form ---------- */
+  // Resets the form to its default state and clears any results/errors,
+  // entirely client-side (no request to the serverless function/AI).
+
+  function clearForm() {
+    budgetInput.value = '';
+    clearFieldError(budgetError);
+    budgetInput.classList.remove('has-error');
+    updateBudgetPreview();
+
+    form.querySelector('#condition-either').checked = true;
+    form.querySelector('#type-any').checked = true;
+
+    priorityInputs.forEach(function (input) {
+      input.checked = false;
+      var card = input.nextElementSibling;
+      if (card) {
+        card.classList.remove('is-blocked');
+      }
+    });
+    clearFieldError(prioritiesError);
+
+    hideFormBanner();
+    clearRecommendations();
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', clearForm);
+  }
 
   /* ---------- Submit handler ---------- */
 
