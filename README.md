@@ -21,17 +21,20 @@ The target user is a college student in the United States who is planning to buy
 3. Pick New, Used, or Either.
 4. Pick a vehicle type: Sedan, SUV, Coupe, or No Preference.
 5. Pick 1 to 3 priorities (reliability, performance, comfort, fuel economy, luxury).
-6. Click "Get Recommendations."
+6. Click "Get Recommendations," or click "Clear Form" if you'd rather reset everything and start over.
 7. Read the up to three recommendations that come back, each with why it fits, pros, cons, a reliability note, and a maintenance note.
-8. You can change any of your answers and submit again without reloading the page.
+8. Click "View Vehicle Photos" on any recommendation to open a Google Images search for that car in a new tab.
+9. You can change any of your answers and submit again, or click "Clear Form" to reset, without reloading the page.
 
 ## Core Features
 
 1. **Car Preference Form** — collects budget, condition, vehicle type, and up to 3 priorities, with inline validation.
 2. **AI Recommendations** — generates up to three personalized vehicle suggestions based on the form inputs.
 3. **Car Comparison** — each recommendation includes a "why it fits" explanation, pros, and cons so recommendations are easy to compare.
-4. **Helpful Warnings** — a persistent disclaimer reminding users that prices and maintenance costs are AI-generated estimates, not real-time market data, and to verify current prices and vehicle condition before buying.
-5. **Responsive Design** — the layout stays readable and usable on both laptop and phone screens.
+4. **View Vehicle Photos** — each recommendation card has a button that opens a Google Images search for that exact make/model/year in a new tab, so users can actually see what the car looks like.
+5. **Clear Form** — a button next to "Get Recommendations" that resets the budget, condition, vehicle type, and priorities to their defaults and clears any recommendations or errors, without reloading the page.
+6. **Helpful Warnings** — a persistent disclaimer reminding users that prices and maintenance costs are AI-generated estimates, not real-time market data, and to verify current prices and vehicle condition before buying.
+7. **Responsive Design** — the layout stays readable and usable on both laptop and phone screens.
 
 ## Technologies Used
 
@@ -63,7 +66,7 @@ This was my first time connecting a frontend to an AI model through a server-sid
 
 ## Tests
 
-I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app/](https://ai-car-buying-advisor.vercel.app/) on December 6, 2026, against the 8 states defined in [PROPOSAL.md](./PROPOSAL.md).
+I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app/](https://ai-car-buying-advisor.vercel.app/) on December 6, 2026, against the 8 states defined in [PROPOSAL.md](./PROPOSAL.md). I also tested the View Vehicle Photos and Clear Form buttons on the deployed site on December 7, 2026.
 
 | # | State | Result |
 |---|---|---|
@@ -75,12 +78,16 @@ I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app
 | 6 | API Error — AI service unavailable/fails shows a friendly error and allows retry | ⏳ Not tested on production (this requires breaking the live API configuration, which I didn't do on the deployed site) |
 | 7 | Long AI Response — a longer response with several priorities stays readable and doesn't break the layout | ✅ Pass |
 | 8 | Missing API Configuration — missing API key produces a generic, non-leaking error | ⏳ Not tested on production (this requires removing env vars from the live deployment, which I didn't do) |
+| 9 | View Vehicle Photos — clicking the button on a recommendation card opens a Google Images search for that vehicle in a new tab | ✅ Pass |
+| 10 | Clear Form — clicking the button resets budget, condition, vehicle type, and priorities to their defaults and clears recommendations/errors, without reloading the page | ✅ Pass |
 
 ## User Test
 
 My friend Larry Liu tested the deployed website. His feedback was very positive overall, and he didn't run into any major issues.
 
-His one suggestion was to add photos of the recommended vehicles, so users could better recognize and understand the different car models being suggested. I'm not adding this now, but it's something I'd like to add in the future.
+His one suggestion was to add photos of the recommended vehicles, so users could better recognize and understand the different car models being suggested. Based on that feedback, I added a "View Vehicle Photos" button to each recommendation card, which opens a Google Images search for that recommended vehicle in a new tab.
+
+See the commit here: [Add vehicle photo links based on user testing feedback](https://github.com/Ctong0622/ai-car-buying-advisor/commit/2fad7525b3a3897ce46707af74789d5d1ef3b6e6)
 
 ## AI Output I Didn't Accept As-Is
 
