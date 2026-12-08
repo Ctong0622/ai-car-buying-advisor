@@ -75,11 +75,13 @@ I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app
 | 3 | Success State — $30,000 budget, used SUV, reliability + comfort returns up to 3 recommendations | ✅ Pass |
 | 4 | Invalid Budget — negative number, zero, or non-numeric text is rejected with a clear message | ✅ Pass |
 | 5 | Missing Preferences — empty budget or zero priorities is blocked with a validation message | ✅ Pass |
-| 6 | API Error — AI service unavailable/fails shows a friendly error and allows retry | ⏳ Not tested on production (this requires breaking the live API configuration, which I didn't do on the deployed site) |
+| 6 | API Error — AI service unavailable/fails shows a friendly error and allows retry | ✅ Pass (tested in an isolated local environment, December 7, 2026) |
 | 7 | Long AI Response — a longer response with several priorities stays readable and doesn't break the layout | ✅ Pass |
-| 8 | Missing API Configuration — missing API key produces a generic, non-leaking error | ⏳ Not tested on production (this requires removing env vars from the live deployment, which I didn't do) |
+| 8 | Missing API Configuration — missing API key produces a generic, non-leaking error | ✅ Pass (tested in an isolated local environment, December 7, 2026) |
 | 9 | View Vehicle Photos — clicking the button on a recommendation card opens a Google Images search for that vehicle in a new tab | ✅ Pass |
 | 10 | Clear Form — clicking the button resets budget, condition, vehicle type, and priorities to their defaults and clears recommendations/errors, without reloading the page | ✅ Pass |
+
+Tests #6 and #8 couldn't be done safely on the live production site without breaking it for real users, so I tested them locally instead. I ran the actual, unmodified `api/recommend.js` function in an isolated local environment — once with an invalid API key (to trigger a real API error from OpenRouter) and once with no API key or model set at all (to simulate missing configuration). The production API key and Vercel settings were never touched. In both cases, the website showed a friendly, generic error message, kept everything the user had already entered in the form, let the user try again right away, and never exposed any internal details like the API key, model name, or raw error messages.
 
 ## User Test
 
