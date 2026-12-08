@@ -303,6 +303,39 @@
 
       <div id="recommendations-grid" class="recommendations-grid"></div>
     </section>
+
+    <section id="chatbot-section" class="chatbot-section form-card" aria-labelledby="chatbot-heading" hidden>
+      <h2 id="chatbot-heading">Ask AI Advisor</h2>
+      <p class="form-subtitle">Ask about reliability, maintenance costs, performance, or how your recommendations compare.</p>
+      <p class="chat-disclaimer">
+        Answers from Ask AI Advisor are AI-generated based on the estimates above &mdash; not verified NHTSA recall data.
+        For official recall information, use "Check Safety Recalls" on each recommendation card.
+      </p>
+
+      <div class="chat-chips" id="chat-chips">
+        <button type="button" class="chat-chip" data-question="Which car is the most reliable?">Which car is the most reliable?</button>
+        <button type="button" class="chat-chip" data-question="Which car has the lowest maintenance cost?">Which car has the lowest maintenance cost?</button>
+        <button type="button" class="chat-chip" data-question="Which car is best for daily driving?">Which car is best for daily driving?</button>
+      </div>
+
+      <div id="chat-thread" class="chat-thread" aria-live="polite"></div>
+
+      <form id="chat-form" class="chat-composer" novalidate>
+        <label for="chat-input" class="visually-hidden">Ask a question about your recommendations</label>
+        <textarea
+          id="chat-input"
+          class="chat-input"
+          rows="1"
+          maxlength="500"
+          placeholder="Ask a question about your recommendations&hellip;"
+        ></textarea>
+        <button type="submit" id="chat-send-btn" class="btn-primary chat-send-btn" disabled>
+          <span class="btn-spinner" aria-hidden="true"></span>
+          <span class="btn-text">Send</span>
+        </button>
+      </form>
+      <p class="chat-char-count" id="chat-char-count">0/500</p>
+    </section>
   </main>
 
   <script src="js/main.js" defer></script>

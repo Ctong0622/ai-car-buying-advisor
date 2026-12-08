@@ -29,6 +29,17 @@
   var recommendationsGrid = document.getElementById('recommendations-grid');
   var heroCta = document.getElementById('hero-cta');
 
+  var CHAT_MAX_MESSAGE_LENGTH = 500;
+  var CHAT_MAX_HISTORY = 10;
+
+  var chatSection = document.getElementById('chatbot-section');
+  var chatChips = document.getElementById('chat-chips');
+  var chatThread = document.getElementById('chat-thread');
+  var chatForm = document.getElementById('chat-form');
+  var chatInput = document.getElementById('chat-input');
+  var chatSendBtn = document.getElementById('chat-send-btn');
+  var chatCharCount = document.getElementById('chat-char-count');
+
   /* ---------- Helpers ---------- */
 
   function getCheckedPriorities() {
@@ -259,6 +270,41 @@
     return data;
   }
 
+  // Calls the new /api/chat endpoint (see api/chat.js) with the user's
+  // latest message plus the recent conversation history and current page
+  // context. Returns the normalized { reply } payload on success. The
+  // OpenRouter API key never touches the browser — this only ever calls the
+  // app's own serverless endpoint.
+  async function requestChatReply(payload) {
+    var response;
+    try {
+      response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (networkError) {
+      throw new Error('Unable to reach the AI advisor. Please check your connection and try again.');
+    }
+
+    var data = null;
+    try {
+      data = await response.json();
+    } catch (parseError) {
+      data = null;
+    }
+
+    if (!response.ok) {
+      throw new Error((data && data.error) || 'Something went wrong. Please try again.');
+    }
+
+    if (!data || typeof data.reply !== 'string' || data.reply.trim().length === 0) {
+      throw new Error('The AI advisor returned an unexpected response. Please try again.');
+    }
+
+    return data;
+  }
+
   /* ---------- Rendering recommendations ---------- */
 
   function iconMarkup(type) {
@@ -327,6 +373,15 @@
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" /></svg>';
+
+  // Small reuse of the site's header logomark glyph, prefixed to each AI
+  // chat bubble (DESIGN.md Section 15).
+  var CHAT_LOGOMARK_ICON =
+    '<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+    '<rect x="1.25" y="1.25" width="29.5" height="29.5" rx="8" stroke="currentColor" stroke-width="1.5" />' +
+    '<line x1="8" y1="22" x2="18" y2="10" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />' +
+    '<line x1="12" y1="22" x2="19" y2="14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />' +
+    '<line x1="16" y1="22" x2="20" y2="18" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" /></svg>';
 
   var RECALLS_DISCLAIMER_TEXT =
     'This shows official U.S. government (NHTSA) manufacturer recall campaigns for this make, model, and ' +
@@ -821,6 +876,224 @@
   // mock data is ever shown to a user as a real AI result.
   window.renderRecommendations = renderRecommendations;
 
+  /* ---------- Ask AI Advisor chatbot (PRD.md Section 13 / DESIGN.md Section 15) ----------
+     A single chat section appears below the Results area once at least one
+     recommendation is on screen. The conversation (history + context) lives
+     only in this closure's state for the current tab/session — no database,
+     no accounts, consistent with AGENTS.md Section 1. The section resets
+     (conversation cleared, context dropped) whenever the user clicks
+     "Clear Form" or successfully generates a new set of recommendations, so
+     an old conversation can never be mistaken for describing what's
+     currently on screen. */
+
+  var chatState = {
+    history: [], // { role: 'user' | 'assistant', content }
+    context: null, // { budget, condition, vehicleType, priorities, recommendations }
+    isLoading: false
+  };
+
+  function scrollChatThreadToBottom() {
+    chatThread.scrollTop = chatThread.scrollHeight;
+  }
+
+  function appendChatMessage(role, content) {
+    var message = document.createElement('div');
+    message.className = 'chat-message chat-message--' + role;
+
+    if (role === 'ai') {
+      var icon = document.createElement('span');
+      icon.className = 'chat-message-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = CHAT_LOGOMARK_ICON;
+      message.appendChild(icon);
+    }
+
+    var bubble = document.createElement('div');
+    bubble.className = 'chat-message-bubble';
+    bubble.textContent = content;
+    message.appendChild(bubble);
+
+    chatThread.appendChild(message);
+    scrollChatThreadToBottom();
+    return message;
+  }
+
+  function appendChatTypingIndicator() {
+    var message = document.createElement('div');
+    message.className = 'chat-message chat-message--ai';
+
+    var icon = document.createElement('span');
+    icon.className = 'chat-message-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = CHAT_LOGOMARK_ICON;
+    message.appendChild(icon);
+
+    var bubble = document.createElement('div');
+    bubble.className = 'chat-message-bubble chat-typing-bubble';
+    bubble.innerHTML =
+      '<span class="chat-typing" aria-hidden="true">' +
+      '<span class="chat-typing-dots"><span></span><span></span><span></span></span>' +
+      '<span class="chat-typing-static">Thinking\u2026</span></span>';
+    message.appendChild(bubble);
+
+    chatThread.appendChild(message);
+    scrollChatThreadToBottom();
+    return message;
+  }
+
+  // A muted system-style bubble (neither user nor AI) preserving the failed
+  // message alongside a "Try Again" action, so a failed send never loses
+  // what the user typed (PRD.md Section 13, state 7).
+  function appendChatError(message, onRetry) {
+    var errorEl = document.createElement('div');
+    errorEl.className = 'chat-message chat-message--error';
+    errorEl.setAttribute('role', 'alert');
+
+    var bubble = document.createElement('div');
+    bubble.className = 'chat-message-bubble chat-error-bubble';
+    bubble.textContent = message;
+    errorEl.appendChild(bubble);
+
+    var retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'chat-retry-btn';
+    retryBtn.textContent = 'Try Again';
+    retryBtn.addEventListener('click', function () {
+      errorEl.remove();
+      onRetry();
+    });
+    errorEl.appendChild(retryBtn);
+
+    chatThread.appendChild(errorEl);
+    scrollChatThreadToBottom();
+    return errorEl;
+  }
+
+  function resizeChatInput() {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
+  }
+
+  function updateChatComposerState() {
+    var length = chatInput.value.length;
+    chatCharCount.textContent = length + '/' + CHAT_MAX_MESSAGE_LENGTH;
+    chatCharCount.classList.toggle('is-limit', length >= CHAT_MAX_MESSAGE_LENGTH);
+
+    var trimmedLength = chatInput.value.trim().length;
+    chatSendBtn.disabled =
+      chatState.isLoading || trimmedLength === 0 || length > CHAT_MAX_MESSAGE_LENGTH;
+  }
+
+  function setChatLoading(isLoading) {
+    chatState.isLoading = isLoading;
+    chatInput.disabled = isLoading;
+    chatSendBtn.classList.toggle('is-loading', isLoading);
+    Array.prototype.forEach.call(chatChips.querySelectorAll('.chat-chip'), function (chip) {
+      chip.disabled = isLoading;
+    });
+    updateChatComposerState();
+  }
+
+  // Sends one message to /api/chat and renders the loading/success/error
+  // states (PRD.md Section 13, states 3/4/7). Re-usable for both the first
+  // send attempt and a "Try Again" retry of the same failed message.
+  function performChatRequest(text) {
+    setChatLoading(true);
+    var typingEl = appendChatTypingIndicator();
+
+    requestChatReply({
+      message: text,
+      history: chatState.history.slice(-CHAT_MAX_HISTORY),
+      context: chatState.context
+    })
+      .then(function (data) {
+        typingEl.remove();
+        appendChatMessage('ai', data.reply);
+        chatState.history.push({ role: 'user', content: text });
+        chatState.history.push({ role: 'assistant', content: data.reply });
+        chatState.history = chatState.history.slice(-CHAT_MAX_HISTORY);
+      })
+      .catch(function (error) {
+        typingEl.remove();
+        appendChatError(error.message || 'Something went wrong. Please try again.', function () {
+          performChatRequest(text);
+        });
+      })
+      .finally(function () {
+        setChatLoading(false);
+      });
+  }
+
+  function sendCurrentChatMessage() {
+    var text = chatInput.value.trim();
+    if (!text || chatState.isLoading || text.length > CHAT_MAX_MESSAGE_LENGTH) {
+      return;
+    }
+
+    chatInput.value = '';
+    resizeChatInput();
+    updateChatComposerState();
+
+    appendChatMessage('user', text);
+    performChatRequest(text);
+  }
+
+  // Shows the chat section with a fresh conversation for a new successful
+  // set of recommendations (PRD.md Section 13, states 1/2/9).
+  function showChatSection(context) {
+    chatState.context = context;
+    chatState.history = [];
+    chatThread.innerHTML = '';
+    chatInput.value = '';
+    resizeChatInput();
+    updateChatComposerState();
+    chatSection.hidden = false;
+  }
+
+  // Hides the chat section and clears its conversation/context entirely —
+  // used by "Clear Form" and whenever a new recommendations request starts,
+  // since the old conversation's context no longer matches what's on screen
+  // (PRD.md Section 13, states 1/9).
+  function hideChatSection() {
+    chatSection.hidden = true;
+    chatState.context = null;
+    chatState.history = [];
+    chatThread.innerHTML = '';
+    chatInput.value = '';
+    resizeChatInput();
+    setChatLoading(false);
+  }
+
+  if (chatForm) {
+    chatForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      sendCurrentChatMessage();
+    });
+
+    chatInput.addEventListener('input', function () {
+      resizeChatInput();
+      updateChatComposerState();
+    });
+
+    // Enter sends the message; Shift+Enter inserts a newline, matching
+    // common chat UX conventions.
+    chatInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendCurrentChatMessage();
+      }
+    });
+
+    chatChips.addEventListener('click', function (event) {
+      var chip = event.target.closest('.chat-chip');
+      if (!chip || chip.disabled || chatState.isLoading) {
+        return;
+      }
+      chatInput.value = chip.getAttribute('data-question') || chip.textContent;
+      sendCurrentChatMessage();
+    });
+  }
+
   /* ---------- Clear Form ---------- */
   // Resets the form to its default state and clears any results/errors,
   // entirely client-side (no request to the serverless function/AI).
@@ -845,6 +1118,7 @@
 
     hideFormBanner();
     clearRecommendations();
+    hideChatSection();
   }
 
   if (clearBtn) {
@@ -862,12 +1136,27 @@
       return;
     }
 
+    // A new request invalidates any existing chat conversation, since it no
+    // longer matches whatever recommendations end up on screen (PRD.md
+    // Section 13, state 9).
+    hideChatSection();
     setLoading(true);
 
     requestRecommendations(result.payload)
       .then(function (data) {
         var recommendations = (data && data.recommendations) || data;
         renderRecommendations(recommendations);
+
+        var displayed = Array.isArray(recommendations) ? recommendations.slice(0, 3) : [];
+        if (displayed.length > 0) {
+          showChatSection({
+            budget: result.payload.budget,
+            condition: result.payload.condition,
+            vehicleType: result.payload.vehicleType,
+            priorities: result.payload.priorities,
+            recommendations: displayed
+          });
+        }
       })
       .catch(function (error) {
         clearRecommendations();
