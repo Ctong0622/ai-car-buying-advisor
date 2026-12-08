@@ -258,6 +258,26 @@
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M14.7 6.3a4 4 0 0 0-5.6 4.6L3 17l4 4 6.1-6.1a4 4 0 0 0 4.6-5.6l-2.5 2.5-2-2 2.5-2.5z" /></svg>';
 
+  var CAMERA_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />' +
+    '<circle cx="12" cy="13.5" r="3.2" /></svg>';
+
+  // Builds a "View Vehicle Photos" link that opens a Google Images search for
+  // the recommended vehicle in a new tab. This only constructs a URL the
+  // browser already knows how to open — no new API calls or dependencies.
+  function buildVehiclePhotosLink(makeModelYear) {
+    var link = document.createElement('a');
+    link.className = 'rec-photos-btn';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.href = 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(makeModelYear);
+    link.innerHTML = CAMERA_ICON + '<span>View Vehicle Photos</span>';
+    link.setAttribute('aria-label', 'View photos of ' + makeModelYear + ' (opens in a new tab)');
+    return link;
+  }
+
   function buildRecommendationCard(rec, index) {
     var card = document.createElement('article');
     card.className = 'rec-card';
@@ -324,6 +344,10 @@
       }
 
       card.appendChild(footer);
+    }
+
+    if (rec.makeModelYear) {
+      card.appendChild(buildVehiclePhotosLink(rec.makeModelYear));
     }
 
     return card;
