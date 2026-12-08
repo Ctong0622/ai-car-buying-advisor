@@ -113,8 +113,9 @@ The form keeps its existing fields, order, defaults, and validation rules (PRD S
   5. **"Why it fits"** — one sentence, Inter 400, ~15–16px, slightly larger/looser line-height than card body text so it reads as the hook.
   6. **Pros / Cons** — two side-by-side lists (stack to one column below ~400px card width); each item has a small tinted icon (check = `--color-success`, x = `--color-danger`), text stays in standard primary/secondary colors — no colored backgrounds.
   7. **Footer strip** — a hairline-divided bottom area with a small shield icon + reliability note, and a small wrench icon + estimated maintenance cost note, both in secondary-gray, visually de-emphasized but easy to scan at a glance.
+  8. **"View Vehicle Photos" button** — a full-width secondary button below the footer strip (small top margin, no extra divider). Lower-emphasis than the form's accent-fill `.btn-primary`: transparent/`--color-surface-raised` background, 1px `--color-border` outline, accent-blue text, small camera/image glyph (same line-art icon style as the shield/wrench icons) to the left of the label. Same corner radius, Inter 600 label, and ~44–48px min-height tap target as other buttons, so it reads as part of the same button family without competing with primary CTAs for attention. Opens a Google Images search for the card's make/model/year in a new browser tab (`target="_blank"`, with `rel="noopener noreferrer"` for security) — a convenience link only, not a new data source, API, or image fetch.
 - **Card container:** Same graphite surface/border treatment as the form card, for visual consistency. Height stays flexible (no truncation) to accommodate longer AI responses without breaking the grid (per PRD's "Long AI Response" state).
-- **Hover (desktop only):** Subtle lift — `translateY(-4px)` plus the border brightening toward `--color-border-strong`/accent at low opacity (Section 11). No change in content on hover.
+- **Hover (desktop only):** Subtle lift — `translateY(-4px)` plus the border brightening toward `--color-border-strong`/accent at low opacity (Section 11). No change in content on hover. The photos button gets its own independent hover state (border/text brightening toward `--color-accent-hover`, matching the existing button hover language), separate from the card-level lift.
 
 ## 9. Responsive Design
 
@@ -123,8 +124,8 @@ The form keeps its existing fields, order, defaults, and validation rules (PRD S
 - **Hero:** Two columns ≥ 1024px; single column (text, then illustration) below that; illustration shrinks and drops to ~70% opacity on mobile to keep focus on the headline/CTA.
 - **How It Works:** Three columns ≥ 768px, stacks to one column below that.
 - **Form:** Two-column field grid ≥ 640px collapses to one column below it. Vehicle Type and Priorities icon-card grids stay at 2-per-row down to the smallest supported width (rather than fully stacking) to limit scroll length and keep tap targets comfortable.
-- **Recommendation cards:** 3-per-row ≥ 1024px, 2-per-row 640–1023px, 1-per-row below 640px.
-- **Touch targets:** All interactive controls (icon cards, pills, buttons, nav links) maintain a minimum 44px (ideally 48px) tap height on touch devices.
+- **Recommendation cards:** 3-per-row ≥ 1024px, 2-per-row 640–1023px, 1-per-row below 640px. The "View Vehicle Photos" button stays full-width within its card at every breakpoint, so it remains easy to tap on narrow mobile layouts as well as desktop.
+- **Touch targets:** All interactive controls (icon cards, pills, buttons, nav links, the photos button) maintain a minimum 44px (ideally 48px) tap height on touch devices.
 
 ## 10. Loading, Validation, and Error States
 

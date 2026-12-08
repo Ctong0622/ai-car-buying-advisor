@@ -32,7 +32,7 @@ v1 is intentionally limited to five features. No additional features are in scop
 5. User selects at least 1 and up to 3 priorities (e.g., reliability, performance, comfort, fuel economy, luxury). At least one priority is required to submit.
 6. User clicks the "Get Recommendations" button.
 7. While the request is processing, the website shows a loading indicator and disables the submit button to prevent duplicate submissions.
-8. On success, the website displays up to three AI-generated recommendations, each with: make/model/year range, estimated price range, why it fits (1 sentence), 2–3 pros, 2–3 cons, a reliability note, and an estimated maintenance cost note.
+8. On success, the website displays up to three AI-generated recommendations, each with: make/model/year range, estimated price range, why it fits (1 sentence), 2–3 pros, 2–3 cons, a reliability note, an estimated maintenance cost note, and a "View Vehicle Photos" button (Section 10).
 9. User may edit any form inputs and re-submit to get new recommendations, without needing to refresh or restart the page.
 10. If the request fails, the website shows a friendly error message and lets the user try again without losing their entered inputs.
 
@@ -101,3 +101,15 @@ The following are explicitly deferred to a future version and are not part of th
 - Email/PDF export of recommendations
 - Multi-language support
 - Financing/loan payment calculator
+
+## 10. Post-v1 Enhancement: Vehicle Photos Button
+
+**Background:** During user testing (see [README.md](./README.md), User Test section), Larry Liu suggested adding photos of the recommended vehicles so users could better recognize and understand the different car models being suggested.
+
+**Scope of this change:** A small addition to the existing Car Comparison feature (Section 3, item 3) — no new v1 features, pages, APIs, or dependencies are introduced.
+
+- Each recommendation card gets a **"View Vehicle Photos"** button, placed below the existing reliability/maintenance footer.
+- Clicking the button opens a **Google Images search** for that recommendation's make/model/year in a **new browser tab**, using only a URL the browser already knows how to open (no new API calls, no new third-party SDK, no stored/fetched images).
+- The search query is built from the recommendation's existing `makeModelYear` value (e.g., "2019-2021 Honda CR-V") and must be safely URL-encoded before being inserted into the Google Images URL.
+- This button is a convenience link only. It does not change the AI prompt/response shape (Section 6), does not add a new request to the serverless backend, and the photos shown on Google Images are not vetted or curated by this app — they are just a helpful visual reference, consistent with the existing disclaimer that all details should be independently verified before buying.
+- Works the same way on desktop and mobile (opens a new tab/window per the platform's normal behavior for `target="_blank"` links).
