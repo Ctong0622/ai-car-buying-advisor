@@ -95,7 +95,7 @@ The following are explicitly deferred to a future version and are not part of th
 
 - User accounts / saved searches
 - Live dealership inventory & real-time pricing
-- VIN lookup / vehicle history reports
+- VIN lookup / vehicle history reports (Section 12's recall lookup is by make/model/year only — not by VIN — and is explicitly not a vehicle history report; see Section 12 for the distinction)
 - Side-by-side comparison table view
 - Sharing results via link
 - Email/PDF export of recommendations
@@ -131,3 +131,83 @@ The following are explicitly deferred to a future version and are not part of th
 - It is a client-side-only reset of the form and results UI; it never calls the serverless function or the AI provider.
 - While an AI request is in progress (Section 4, step 7), the "Clear Form" button is disabled, matching the existing submit-button disabling behavior, so the two controls stay in sync and avoid an inconsistent in-flight state.
 - Works the same way on desktop and mobile; the button remains a comfortable tap target per the Responsive Design feature (Section 3, item 5).
+
+## 12. Post-Demo Enhancement: Vehicle Safety Recalls
+
+**Background:** During the final project demo, the professor suggested strengthening the site's credibility by surfacing real, verifiable safety information alongside the AI-generated recommendations, rather than relying solely on the AI's general knowledge.
+
+**Scope of this change:** Adds one new control ("Check Safety Recalls") to each existing recommendation card (Section 3, item 3 / Section 8 of DESIGN.md) and one new serverless endpoint. It does not change the Car Preference Form, its validation rules, or the core AI Recommendations prompt (Sections 5–6), aside from the minimal structured-field addition described below that is required to look up recalls reliably. **This is not a VIN lookup or a vehicle history report (e.g., CARFAX).** It only surfaces official U.S. government manufacturer recall campaigns for the recommended make, model, and model-year range — it does not check any specific vehicle's accident history, title history, or ownership history, and it never asks the user for a VIN.
+
+**Data source:** The [NHTSA Recalls API](https://api.nhtsa.gov/recalls/recallsByVehicle) — a free, public, no-API-key-required U.S. government endpoint. Verified during this planning pass with live requests:
+- `GET https://api.nhtsa.gov/recalls/recallsByVehicle?make=honda&model=accord&modelYear=2015` → HTTP 200, `{"Count":5, "results":[...]}` with real recall records (campaign numbers, summaries, consequences, remedies, report dates).
+- `GET https://api.nhtsa.gov/recalls/recallsByVehicle?make=honda&model=cr-v&modelYear=2020` → HTTP 200, `{"Count":7, ...}`.
+- A request with a nonsense make/model, or a missing `modelYear`, returns HTTP **400** but with the *same* JSON shape, `{"Count":0,"Message":"Results returned successfully","results":[]}` — NHTSA does not distinguish "no matching vehicle" from "no recalls found" in the payload itself, so the backend must treat any response that parses into this shape as a valid "zero recalls" result regardless of HTTP status, and reserve true error handling for network failures, timeouts, or unparseable bodies.
+- The endpoint takes exactly one `modelYear` per request (not a range) and requires no authentication headers.
+
+**User Flow:**
+1. After a successful AI Recommendations result (Section 4, step 8), each recommendation card shows a **"Check Safety Recalls"** button alongside the existing "View Vehicle Photos" button.
+2. The user clicks "Check Safety Recalls" on a card.
+3. The button enters a loading state, and a "Safety Recalls" panel opens inside that same card showing a loading message.
+4. The site calls its own new `/api/recalls` endpoint with that recommendation's make, model, and model-year range; the endpoint queries the official NHTSA Recalls API server-side (once per model year in the range) and returns a normalized, de-duplicated list.
+5. On success, the panel displays the matched recalls — or a clear "no open recalls found" message if there are none — each one labeled as official NHTSA data, showing the recall's component, summary, consequence, remedy, and report date, plus a link to search the official NHTSA/safercar.gov site directly for more detail.
+6. The user can collapse the panel by clicking the button again (now reading "Hide Safety Recalls"); re-expanding reuses the already-fetched result instead of re-calling the API, unless the previous attempt failed.
+7. If the lookup fails, the panel shows a friendly error message with a "Try Again" action; the rest of the card and page remain fully usable.
+8. Checking recalls on one card is fully independent of any other card's state and does not require resubmitting the main preference form.
+
+**Requirements:**
+- **AI Recommendations schema addition:** alongside the existing `makeModelYear` display string (Section 6), the AI must also return structured `make`, `model`, `modelYearStart`, and `modelYearEnd` fields for each recommendation (e.g., `make: "Honda"`, `model: "CR-V"`, `modelYearStart: 2019`, `modelYearEnd: 2021`), so the recall lookup does not depend on fragile parsing of the free-text display string. This is the only change to the existing AI Recommendations feature — `makeModelYear`'s wording, the rest of the response shape, and every other rule in Section 6 are unchanged.
+- **Resilience fallback:** mirroring the existing fallback JSON parsing already used for the AI's response in `api/recommend.js`, if the AI omits the new structured fields for a given recommendation, the app may attempt to parse them from `makeModelYear` using a simple pattern (a leading/trailing 4-digit year or year range, plus the remaining words as make/model). If a recommendation's make/model/year still cannot be determined, that card simply does not show a "Check Safety Recalls" button, rather than showing a button that can never succeed.
+- **New serverless function `api/recalls.js`:** accepts `POST { make, model, modelYearStart, modelYearEnd }`; validates inputs server-side (non-empty strings; years are plausible 4-digit numbers; the year range is capped at a maximum span, e.g. 6 years, to bound the number of upstream requests); queries NHTSA's `recallsByVehicle` endpoint once per model year in the capped range; merges the results across years and de-duplicates by `NHTSACampaignNumber`; sorts by report date (most recent first); and caps the response to a reasonable number of recalls (e.g., the 10 most recent) to keep the panel scannable.
+- Reuses the same defensive patterns already established in `api/recommend.js`: per-IP rate limiting, a request timeout around each upstream call, and generic, non-leaking error messages in the same `{ "error": "message" }` JSON shape on failure.
+- **No new secrets or environment variables are required** — the NHTSA Recalls API does not require an API key.
+- The response clearly distinguishes a normal "no recalls found" result (`Count: 0`, still a success) from a genuine lookup failure (network error, timeout, unparseable response), so the frontend can render the correct state.
+
+**Clearly distinguishing official recall data from AI-generated estimates:**
+- The Safety Recalls panel is visually and textually distinct from the AI-generated content in the same card (see DESIGN.md Section 14): it carries a persistent **"Official NHTSA Data"** label, and every recall line comes directly from the NHTSA API response — never from the AI model.
+- The panel includes a short, persistent note: *"This shows official U.S. government (NHTSA) manufacturer recall campaigns for this make, model, and model-year range. It is not a vehicle history report (like CARFAX) and does not check this specific vehicle's accident, title, or ownership history — always verify a specific vehicle's history and recall status by VIN before buying."*
+
+**States and Tests:**
+1. **Idle State** — Before clicking, the card shows the "Check Safety Recalls" button in its default state with no panel open.
+2. **Loading State** — After clicking, the button and panel show a loading indicator, and the button is disabled/mid-state so a second click can't fire a duplicate request.
+3. **Success — Recalls Found** — For a vehicle with open NHTSA recalls (e.g., a 2015 Honda Accord, verified above to return 5 recall records), the panel lists each recall's component, summary, consequence, remedy, and report date, clearly labeled as official NHTSA data.
+4. **Success — No Recalls Found** — For a vehicle/model-year combination with zero NHTSA recall records, the panel shows a clear "No open NHTSA recalls found for [make/model/year range]" message, with the same "verify by VIN" note.
+5. **Error State** — If the NHTSA API call fails, times out, or returns an unparseable response, the panel shows a friendly error message and a "Try Again" action; the rest of the card and page remain fully usable.
+6. **Unparseable Recommendation** — If a recommendation's make/model/year cannot be determined (the AI omitted the structured fields and the fallback parse also fails), that card does not show a "Check Safety Recalls" button at all.
+7. **Independent Card State** — Checking recalls on one recommendation card has no effect on the loading/results state of any other card, or on the main form/results area.
+8. **Responsive** — The button and panel are fully usable and readable at both desktop and mobile widths, matching Section 3, item 5's Responsive Design requirement.
+
+## 13. Post-Demo Enhancement: Context-Aware AI Chatbot
+
+**Background:** The professor's demo feedback also suggested letting users ask natural-language follow-up questions about their recommendations instead of only reading static cards.
+
+**Scope of this change:** Adds one new section to the page (a chat UI, below the Results area) and one new serverless endpoint. It **reuses the existing OpenRouter provider and configuration** (Sections 6–7; AGENTS.md Section 5) — no new AI provider, no new secrets. It does not change the Car Preference Form or the AI Recommendations feature/schema (beyond the Section 12 addition), and it does not add user accounts or server-side persistence — the chat conversation lives only in the browser tab's memory for the current session, consistent with the existing "no database/accounts" rule (Section 7).
+
+**User Flow:**
+1. The **"Ask Your AI Car Advisor"** chat section is not shown until the user has at least one successful set of recommendations on screen — consistent with the Results area's existing "nothing shown until success" pattern.
+2. Immediately after recommendations render, the chat section appears below the Results area with a short static greeting (no API call) inviting questions about reliability, maintenance costs, performance, or comparisons, plus a few optional one-tap example questions.
+3. The user types a question (or taps an example question) and sends it.
+4. While waiting, the chat shows a typing indicator and disables the input/send control to prevent duplicate sends.
+5. The AI's reply is appended to the conversation, informed by: the user's current budget, condition, vehicle type, and priorities, and the full current list of recommendations (make/model/year, price range, why it fits, pros/cons, reliability/maintenance notes).
+6. The user may continue asking follow-up questions in the same conversation; each request sends the recent conversation history plus the same context so answers stay consistent with what's on screen.
+7. If the user edits the form and gets new recommendations, or clicks "Clear Form," the chat section resets: the previous conversation is cleared, and — once new recommendations exist — a fresh greeting appears, since the old conversation's context (the previous recommendations) no longer matches what's on screen.
+8. If a message fails to send, the user's typed message is not lost — it remains visible with a failed/error indicator and a "Try Again" action, and the user can keep chatting afterward.
+
+**Requirements:**
+- **New serverless function `api/chat.js`:** accepts `POST { message, history, context }`, where `history` is the recent back-and-forth conversation (capped, e.g., the last 10 messages) and `context` is `{ budget, condition, vehicleType, priorities, recommendations }` taken directly from the current page state — no new user input is collected to build this context beyond what the form and recommendations already captured.
+- Validates inputs server-side: `message` is a non-empty string under a maximum length (e.g., 500 characters); `history` and `context` are well-formed and size-bounded (oversized payloads are rejected), mirroring the existing `MAX_BODY_LENGTH` guard pattern in `api/recommend.js`.
+- Builds a system prompt that: restates the user's budget/condition/vehicle type/priorities and the current recommendations as background context; instructs the AI to answer follow-up questions specifically about reliability, maintenance costs, performance, and comparisons between the given recommendations; instructs the AI to stay within car-buying advice for this session's context and to politely redirect clearly unrelated questions back to car-buying topics; and repeats the existing guardrails from Section 6 (no inventing exact dealership prices/availability, flag uncertainty, simple comparable language).
+- **Reuses the existing OpenRouter call pattern** from `api/recommend.js`: the same `OPENROUTER_API_KEY`/`OPENROUTER_MODEL` environment variables, a request timeout, and generic, non-leaking error messages in the same `{ "error": "message" }` JSON shape on failure. **No new environment variables are introduced**, and the API key stays server-side only, exactly as required by AGENTS.md Section 5.
+- Reuses the same per-IP rate limiting pattern as `api/recommend.js` (its own counter/window for the chat endpoint, since conversations naturally involve more requests than the one-shot recommendation form).
+- The frontend never calls OpenRouter directly; it only calls its own `/api/chat` endpoint, consistent with AGENTS.md Section 5.
+
+**States and Tests:**
+1. **Hidden / Pre-Context State** — Before any successful recommendations exist, the chat section is not rendered at all.
+2. **Ready State** — Immediately after recommendations render, the chat section appears with a static greeting and example questions, with no API call yet.
+3. **Loading State** — After sending a message, a typing indicator shows and the input/send control is disabled until a reply or error arrives.
+4. **Success State** — A relevant question (e.g., "Which of these is most reliable?") returns an answer that references the current recommendations/context.
+5. **Off-Topic Question** — A question unrelated to car buying (e.g., asking for homework help) receives a polite redirect back to car-buying topics rather than an unrelated answer.
+6. **Empty/Invalid Message** — Attempting to send an empty or whitespace-only message is blocked client-side (the send control stays disabled); a message over the length cap is rejected with a clear inline message before sending.
+7. **API Error** — If the chat request fails or times out, a friendly inline error appears in the thread with a retry action, the typed message is preserved, and the rest of the page remains usable.
+8. **Missing API Configuration** — If the server-side OpenRouter configuration is missing, the chat shows the same generic, non-leaking error pattern as the Recommendations feature (Section 8, item 8).
+9. **Context Reset** — Submitting the form again for new recommendations, or clicking "Clear Form," clears the previous chat conversation so old answers can't be mistaken for still describing the on-screen recommendations.
+10. **Responsive** — The chat section, message thread, and input/send control are fully usable on both desktop and mobile widths (Section 3, item 5).
