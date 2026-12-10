@@ -111,7 +111,7 @@ This was my first time connecting a frontend to an AI model through a server-sid
 
 ## Tests
 
-I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app/](https://ai-car-buying-advisor.vercel.app/) on December 6, 2026, against the 8 states defined in [PROPOSAL.md](./PROPOSAL.md). I also tested the View Vehicle Photos and Clear Form buttons on the deployed site on December 7, 2026.
+I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app/](https://ai-car-buying-advisor.vercel.app/) on December 6, 2026, against the 8 states defined in [PROPOSAL.md](./PROPOSAL.md). I also tested the View Vehicle Photos and Clear Form buttons on the deployed site on December 7, 2026. On December 9, 2026, I did one final full round of manual testing on the deployed site in a Chrome Incognito window, covering AI recommendations, View Vehicle Photos, NHTSA Safety Recalls with real recall data and the year selector, the Ask AI Advisor chatbot including multi-turn conversations, Clear Form and conversation reset, and form validation (invalid budget, missing priority, and the maximum of three priorities) — all of which passed.
 
 | # | State | Result |
 |---|---|---|
@@ -123,22 +123,23 @@ I manually tested the deployed site at [https://ai-car-buying-advisor.vercel.app
 | 6 | API Error — AI service unavailable/fails shows a friendly error and allows retry | ✅ Pass (tested in an isolated local environment, December 7, 2026) |
 | 7 | Long AI Response — a longer response with several priorities stays readable and doesn't break the layout | ✅ Pass |
 | 8 | Missing API Configuration — missing API key produces a generic, non-leaking error | ✅ Pass (tested in an isolated local environment, December 7, 2026) |
-| 9 | View Vehicle Photos — clicking the button on a recommendation card opens a Google Images search for that vehicle in a new tab | ✅ Pass |
-| 10 | Clear Form — clicking the button resets budget, condition, vehicle type, and priorities to their defaults and clears recommendations/errors, without reloading the page | ✅ Pass |
+| 9 | Maximum Priorities — trying to select a 4th priority is blocked so at most 3 stay selected | ✅ Pass |
+| 10 | View Vehicle Photos — clicking the button on a recommendation card opens a Google Images search for that vehicle in a new tab | ✅ Pass |
+| 11 | Clear Form — clicking the button resets budget, condition, vehicle type, and priorities to their defaults, closes the recall modal, resets the Ask AI Advisor conversation, and clears recommendations/errors, without reloading the page | ✅ Pass |
 
 Tests #6 and #8 couldn't be done safely on the live production site without breaking it for real users, so I tested them locally instead. I ran the actual, unmodified `api/recommend.js` function in an isolated local environment — once with an invalid API key (to trigger a real API error from OpenRouter) and once with no API key or model set at all (to simulate missing configuration). The production API key and Vercel settings were never touched. In both cases, the website showed a friendly, generic error message, kept everything the user had already entered in the form, let the user try again right away, and never exposed any internal details like the API key, model name, or raw error messages.
 
 ### NHTSA Safety Recalls Tests
 
-**Production:** On December 8, 2026, I manually tested the deployed site — clicked "Check Safety Recalls" on a recommendation card and confirmed the modal opened and loaded real NHTSA recall data for a real vehicle. ✅ Pass (basic smoke test on the live site)
+**Production:** On December 9, 2026, I did a final full round of manual testing on the deployed site in a Chrome Incognito window — opened "Check Safety Recalls" on a recommendation card, confirmed the modal loaded real NHTSA recall data for a real vehicle, and used the year selector to narrow the results to a specific model year. ✅ Pass
 
-**Local development testing (not on production):** Since this API needs no key, `api/recalls.js` was tested directly against the real, live NHTSA API (no mocking) for several cases: recalls found, no recalls found for a clean model year, and invalid make/model/year input. The modal itself was also tested in a local browser — loading, success, and error states, the year selector, scrollable collapsible recall sections, closing via the close button, Escape key, and outside click, and the layout on both desktop and mobile widths.
+**Local development testing (not on production):** The remaining edge cases — invalid make/model/year input, the "No NHTSA recall records found for this model year." empty state, closing the modal via the close button, Escape key, and outside click, and the layout at mobile widths — were tested locally during development against the real, live NHTSA API rather than on the production site.
 
 ### Ask AI Advisor Chatbot Tests
 
-**Production:** On December 8, 2026, I manually tested the deployed site — after getting recommendations, I sent a message to "Ask AI Advisor" and got back a real AI-generated reply. ✅ Pass (basic smoke test on the live site)
+**Production:** On December 9, 2026, I did a final full round of manual testing on the deployed site in a Chrome Incognito window — sent a message to "Ask AI Advisor" and got back a real AI-generated reply, asked a follow-up question to confirm the conversation keeps context across turns, and confirmed the conversation resets when clicking "Clear Form." ✅ Pass
 
-**Local development testing (not on production):** My local environment has no OpenRouter API key configured, so the full AI-reply path couldn't be run against the real OpenRouter API locally. Input validation, rate limiting, and the "missing API configuration" error path were tested directly against the real, unmodified `api/chat.js` function, the same way tests #6 and #8 above were. The rest of the flow — a successful AI reply rendering correctly, conversation history being sent along with follow-up questions, the suggested-question chips, the "Try Again" retry action, the character limit, and the chat resetting on "Clear Form" or a new set of recommendations — was tested in a local browser using a simulated (mocked) `/api/chat` response standing in for a real AI reply, since no real key was available in that environment. The production smoke test above confirms the real OpenRouter path also works end to end.
+**Local development testing (not on production):** My local environment has no OpenRouter API key configured, so input validation, rate limiting, and the "missing API configuration" error path were tested directly against the real, unmodified `api/chat.js` function locally rather than on production, the same way tests #6 and #8 above were. The suggested-question chips, the "Try Again" retry action, and the character limit were also exercised locally during development.
 
 ## Post-Demo Improvements Based on Professor Feedback
 
